@@ -45,20 +45,20 @@ for (const experiencia of ["iniciante", "intermediario", "avancado"] as const)
     ok(abaixo.length === 0, `${experiencia} ${dias}d 90min: todos os grupos principais no piso (${abaixo.join(", ") || "ok"})`);
   }
 
-// 3) 5 dias no automático: continua Push/Pull/Legs (calendário igual ao de antes).
+// 3) 5 dias no automático: Upper/Lower (pernas 2×/semana). O PPL de 5 dias deixava pernas 1×/semana abaixo do piso.
 {
-  const g = gerar({ dias_por_semana: 5 });
+  const g = gerar({ dias_por_semana: 5, minutos_por_sessao: 60 });
   const v = ef(g);
-  ok(g.plano.divisao === "ppl", `5 dias auto → ${g.plano.divisao}`);
-  ok(g.sessoes.map((s) => s.nome).join(",") === "Push A,Pull A,Legs A,Push B,Pull B", `5 dias: mesma sequência (${g.sessoes.map((s) => s.nome).join(", ")})`);
-  ok(/Push\/Pull\/Legs/.test(g.plano.justificativa.texto), "justificativa do split de 5 dias como antes");
-  // Pernas 1×/semana: o equilíbrio tira o que pode da sessão e explica a causa certa.
-  ok((v.get("quadriceps")?.efetivo ?? 0) >= 9, `5 dias: quadríceps subiu dentro do treino de pernas (${v.get("quadriceps")?.efetivo})`);
-  ok(/só 1×\/semana/.test(g.plano.justificativa.texto), "justificativa explica que pernas treinam 1×/semana");
-  const legs = g.sessoes.find((s) => /Legs/.test(s.nome))!;
-  const porG = new Map<string, number>();
-  for (const p of legs.prescricoes) { const gr = byId.get(p.exercicio_id)!.grupo_primario; porG.set(gr, (porG.get(gr) ?? 0) + p.series); }
-  ok(Math.max(...porG.values()) <= MAX_SERIES_SESSAO_GRUPO, "teto de 10 por músculo no treino de pernas");
+  ok(g.plano.divisao === "upper_lower", `5 dias auto → ${g.plano.divisao}`);
+  ok(g.sessoes.map((s) => s.nome).join(",") === "Upper A,Lower A,Upper B,Lower B,Upper A2", `5 dias: sequência (${g.sessoes.map((s) => s.nome).join(", ")})`);
+  for (const gr of ["quadriceps", "isquiotibiais", "gluteos"] as const) {
+    const freq = g.sessoes.filter((s) => s.prescricoes.some((p) => byId.get(p.exercicio_id)!.grupo_primario === gr || byId.get(p.exercicio_id)!.grupos_secundarios.includes(gr))).length;
+    ok(freq >= 2, `5 dias: ${gr} treina pelo menos 2×/semana (${freq})`);
+  }
+  ok((v.get("gluteos")?.efetivo ?? 0) >= alvoSemanalGrupo("gluteos", base).min, `5 dias: glúteo no piso (${v.get("gluteos")?.efetivo})`);
+  // PPL de 5 dias continua disponível por escolha do usuário.
+  const ppl = gerar({ dias_por_semana: 5, estilo_split: "ppl" });
+  ok(ppl.plano.divisao === "ppl", "PPL em 5 dias continua por escolha do usuário");
 }
 
 // 4) Avançado ≠ intermediário (com tempo pra isso).

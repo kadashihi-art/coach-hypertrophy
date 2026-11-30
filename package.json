@@ -70,7 +70,14 @@
     "smoke:selecao-exercicios": "npx --yes tsx scripts/smoke-selecao-exercicios.ts",
     "smoke:agenda-semanal": "npx --yes tsx scripts/smoke-agenda-semanal.ts",
     "smoke:backup": "npx --yes tsx scripts/smoke-backup.ts",
-    "smoke:fim-treino": "npx --yes tsx scripts/smoke-fim-treino.ts"
+    "smoke:fim-treino": "npx --yes tsx scripts/smoke-fim-treino.ts",
+    "smoke:alertas-volume": "npx --yes tsx scripts/smoke-alertas-volume.ts",
+    "smoke:adaptacao-ao-vivo": "npx --yes tsx scripts/smoke-adaptacao-ao-vivo.ts",
+    "smoke:ancorar": "npx --yes tsx scripts/smoke-ancorar.ts",
+    "smoke:checkin-deload": "npx --yes tsx scripts/smoke-checkin-deload.ts",
+    "smoke:f4-ocupado": "npx --yes tsx scripts/smoke-f4-ocupado.ts",
+    "smoke:sono": "npx --yes tsx scripts/smoke-sono.ts",
+    "smoke:planos-niveis": "npx --yes tsx scripts/smoke-planos-niveis.ts"
   },
   "dependencies": {
     "@vercel/blob": "^2.9.0",

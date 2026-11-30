@@ -48,13 +48,13 @@ type ChatMsg = {
 };
 
 const FASE_LABEL: Record<string, string> = {
-  acumulo: "acúmulo",
-  intensificacao: "intensificação",
-  realizacao: "realização",
-  deload: "deload",
+  acumulo: "subindo volume",
+  intensificacao: "carga mais alta",
+  realizacao: "pico de força",
+  deload: "semana leve",
 };
 
-/** Header humano: "Semana 1 de 6 · Fase de acúmulo · Sem check-in hoje". */
+/** Header humano: "Semana 1 de 6 · Subindo volume · Sem check-in hoje". */
 function resumoContexto(
   ctx: { plano: { mesociclo?: { semana_atual: number; total_semanas: number; foco: string } } | null } | null,
   hasCk: boolean,
@@ -64,7 +64,8 @@ function resumoContexto(
   const m = ctx?.plano?.mesociclo;
   if (m) {
     partes.push(`Semana ${m.semana_atual} de ${m.total_semanas}`);
-    partes.push(`Fase de ${FASE_LABEL[m.foco] ?? m.foco.replace(/_/g, " ")}`);
+    const fase = FASE_LABEL[m.foco] ?? m.foco.replace(/_/g, " ");
+    partes.push(fase.charAt(0).toUpperCase() + fase.slice(1));
   }
   if (ctx?.plano) partes.push(hasCk ? "Check-in de hoje feito" : "Sem check-in hoje");
   if (grupo) partes.push(`Foco em ${labelGrupo(grupo).toLowerCase()}`);

@@ -54,7 +54,7 @@ O volume é contado por fase, e cada sessão vale 1× por semana. Séries efetiv
 
 Exercícios: 2 a 4 séries (até 5 no avançado). Os opcionais (abdômen, antebraço, abdutores, adutores) não contam no tempo do equilíbrio.
 
-**5 dias no automático:** continua Push/Pull/Legs (Push A, Pull A, Legs A, Push B, Pull B), com o mesmo calendário de antes.
+**5 dias no automático:** Upper/Lower (Upper A, Lower A, Upper B, Lower B, Upper A2), com todo grupo pelo menos 2×/semana. Antes era Push/Pull/Legs, que deixava pernas 1×/semana abaixo do piso (ex.: glúteo com 4 séries no intermediário). Planos salvos não mudam; PPL em 5 dias continua por escolha do usuário.
 Como as pernas treinam 1×/semana nessa divisão, o equilíbrio sobe o que cabe no treino de pernas (quadríceps de ~7 para ~10, com o teto de 10 por treino). Com uma segunda opção de exercício (extensora → leg press/hack), a justificativa explica que o que falta vem da frequência, não do tempo.
 Upper/Lower em 5 dias ou PPL em 6 resolvem, por escolha do usuário.
 
@@ -74,3 +74,7 @@ Upper/Lower em 5 dias ou PPL em 6 resolvem, por escolha do usuário.
 - volume, progressão e deload.
 
 Quando há histórico, o exemplo usa os números do usuário (ex.: "Seu 1RM estimado no supino é ~107 kg, então seu 10RM fica perto de 80 kg").
+
+
+## Nenhum músculo principal zerado
+Depois do equilíbrio, músculo principal sem nenhuma série na semana (ex.: panturrilha no Full Body de 2–3 dias) entra com 2 séries no treino mais curto que aceite o exercício. Smoke: `smoke:planos-niveis` (135 planos: 3 níveis × 2–6 dias × 45/60/90 min × academia, casa com halteres e peso do corpo).

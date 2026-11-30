@@ -17,10 +17,20 @@ Cada imagem mostra duas posições do movimento (início e fim), lado a lado.
 
 O mapa fica em `src/lib/catalog/imagens.ts`, e o `npm run smoke:imagens` confere a cobertura e se os arquivos existem.
 
-## Origem de cada imagem (100)
+## Origem de cada imagem (110)
 
 | Exercício | Arquivo | Origem | Licença |
 |---|---|---|---|
+| Encolhimento com barra | `public/exercicios/encolhimento-barra.webp` | [Barbell_Shrug](https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Barbell_Shrug) | Unlicense (domínio público) |
+| Encolhimento com halteres | `public/exercicios/encolhimento-halteres.webp` | [Dumbbell_Shrug](https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Dumbbell_Shrug) | Unlicense (domínio público) |
+| Encolhimento na máquina | `public/exercicios/encolhimento-maquina.webp` | [Leverage_Shrug](https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Leverage_Shrug) | Unlicense (domínio público) |
+| Panturrilha em pé com halter (no degrau) | `public/exercicios/panturrilha-halter.webp` | [Standing_Dumbbell_Calf_Raise](https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Standing_Dumbbell_Calf_Raise) | Unlicense (domínio público) |
+| Elevação lateral com elástico | `public/exercicios/elevacao-lateral-elastico.webp` | [Lateral_Raise_-_With_Bands](https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Lateral_Raise_-_With_Bands) | Unlicense (domínio público) |
+| Agachamento livre (peso do corpo) | `public/exercicios/agachamento-peso-corporal.webp` | [Bodyweight_Squat](https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Bodyweight_Squat) | Unlicense (domínio público) |
+| Afundo (peso do corpo) | `public/exercicios/afundo-peso-corporal.webp` | [Bodyweight_Walking_Lunge](https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Bodyweight_Walking_Lunge) | Unlicense (domínio público) |
+| Flexora nórdica | `public/exercicios/flexora-nordica.webp` | [Natural_Glute_Ham_Raise](https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Natural_Glute_Ham_Raise) | Unlicense (domínio público) |
+| Ponte de glúteo unilateral | `public/exercicios/ponte-gluteo-unilateral.webp` | [Single_Leg_Glute_Bridge](https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Single_Leg_Glute_Bridge) | Unlicense (domínio público) |
+| Tríceps acima da cabeça com elástico | `public/exercicios/triceps-elastico.webp` | [Speed_Band_Overhead_Triceps](https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Speed_Band_Overhead_Triceps) | Unlicense (domínio público) |
 | Abdominal na máquina (crunch) | `public/exercicios/crunch-maquina.webp` | [Ab_Crunch_Machine](https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Ab_Crunch_Machine) | Unlicense (domínio público) |
 | Abdominal na polia | `public/exercicios/abdominal-cabo.webp` | [Cable_Crunch](https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Cable_Crunch) | Unlicense (domínio público) |
 | Adução de quadril na polia | `public/exercicios/aducao-quadril-polia.webp` | [Cable_Hip_Adduction](https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Cable_Hip_Adduction) | Unlicense (domínio público) |
@@ -138,3 +148,5 @@ Não achei imagem livre que fosse fiel ao movimento, então preferi o placeholde
 - Adução deitado de lado
 
 Observação: "Sumô com halter (foco em adutores)" usa o mesmo arquivo do agachamento sumô (Plie_Dumbbell_Squat), copiado com o nome próprio.
+
+Sem foto fiel (placeholder): hip thrust com halter, flexora deitado com halter, flexão pike, panturrilha no degrau com peso do corpo, rosca e remada com elástico.

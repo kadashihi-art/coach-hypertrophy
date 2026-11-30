@@ -17,6 +17,7 @@ function ok(c: boolean, m: string) {
 
 const semana = "2026-W44";
 const prev = previousIsoWeek(semana);
+const prev2 = previousIsoWeek(prev);
 ok(prev === "2026-W43", `previousIsoWeek ${semana} → ${prev}`);
 
 const exComposto: Exercicio = {
@@ -67,11 +68,13 @@ function vol(
 // 1) 2 weeks under → R10 (delta 2 se <<8, senão 1)
 const under = avaliarAlertasVolume({
   volumes_semanais: [
-    vol(prev, "peito", 6),
-    vol(semana, "peito", 7),
+    // R10 olha as 2 últimas semanas fechadas (a semana em andamento não conta).
+    vol(prev2, "peito", 6),
+    vol(prev, "peito", 7),
     vol(semana, "costas", 12), // na faixa — sem alerta
   ],
   semana_iso: semana,
+  inicio: "2026-10-01", // sem data de início não há semana cheia, e o R10 não dispara
 });
 ok(
   under.some((a) => a.regra === "R10" && a.grupo === "peito" && a.delta_series === 2),
@@ -83,8 +86,9 @@ ok(
 );
 
 const underMild = avaliarAlertasVolume({
-  volumes_semanais: [vol(prev, "ombros", 9), vol(semana, "ombros", 9)],
+  volumes_semanais: [vol(prev2, "ombros", 9), vol(prev, "ombros", 9)],
   semana_iso: semana,
+  inicio: "2026-10-01",
 });
 ok(
   underMild.some((a) => a.regra === "R10" && a.delta_series === 1),
@@ -127,13 +131,16 @@ ok(!oneWeek.some((a) => a.regra === "R10"), "1 semana under → sem R10");
 
 // 5) dedupe via markers_ativos
 const first = avaliarAlertasVolume({
-  volumes_semanais: [vol(prev, "peito", 5), vol(semana, "peito", 5)],
+  volumes_semanais: [vol(prev2, "peito", 5), vol(prev, "peito", 5)],
   semana_iso: semana,
+  inicio: "2026-10-01",
 });
 const markers = first.map((a) => a.marker);
+ok(first.length > 0, "R10 dispara com 2 semanas fechadas abaixo");
 const again = avaliarAlertasVolume({
-  volumes_semanais: [vol(prev, "peito", 5), vol(semana, "peito", 5)],
+  volumes_semanais: [vol(prev2, "peito", 5), vol(prev, "peito", 5)],
   semana_iso: semana,
+  inicio: "2026-10-01",
   markers_ativos: markers,
 });
 ok(again.length === 0, "dedupe markers_ativos → sem spam");
@@ -199,8 +206,9 @@ const sessoes: Sessao[] = [
 ];
 
 const r10 = avaliarAlertasVolume({
-  volumes_semanais: [vol(prev, "peito", 6), vol(semana, "peito", 6)],
+  volumes_semanais: [vol(prev2, "peito", 6), vol(prev, "peito", 6)],
   semana_iso: semana,
+  inicio: "2026-10-01",
 });
 const afterAdd = aplicarAjusteVolumeNasSessoes(sessoes, r10, [
   exComposto,
