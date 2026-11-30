@@ -8,6 +8,17 @@ import { CATALOG_EXERCICIOS } from "./exercicios";
  * Variação sem imagem própria usa a do exercício-base; sem nenhuma, a tela mostra um placeholder neutro.
  */
 export const IMAGEM_ORIGEM: Record<string, string> = {
+  // Lote de 30/11: trapézio, casa e peso do corpo/elástico.
+  encolhimento_barra: "Barbell_Shrug",
+  encolhimento_halteres: "Dumbbell_Shrug",
+  encolhimento_maquina: "Leverage_Shrug",
+  panturrilha_halter: "Standing_Dumbbell_Calf_Raise",
+  elevacao_lateral_elastico: "Lateral_Raise_-_With_Bands",
+  agachamento_peso_corporal: "Bodyweight_Squat",
+  afundo_peso_corporal: "Bodyweight_Walking_Lunge",
+  flexora_nordica: "Natural_Glute_Ham_Raise",
+  ponte_gluteo_unilateral: "Single_Leg_Glute_Bridge",
+  triceps_elastico: "Speed_Band_Overhead_Triceps",
   abdominal_cabo: "Cable_Crunch",
   afundo_bulgaro: "Split_Squat_with_Dumbbells",
   agachamento_barra: "Barbell_Full_Squat",

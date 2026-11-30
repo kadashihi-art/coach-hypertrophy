@@ -24,12 +24,13 @@ import { posicionarDescanso, microcicloTexto } from "./estrutura";
 import { dividirSemanasDoPlano, SEMANAS_MESOCICLO } from "./semanas";
 import { derivarRacional } from "./racional";
 import { findAlt } from "./alternativa";
+import { caberNoTempo } from "./caber-no-tempo";
 import { garantirCobertura } from "./cobertura-exercicios";
 import { bonusHipertrofia } from "./evidencia-exercicio";
 import { GRUPOS_OPCIONAIS, incrementoCargaKg, type GrupoOpcional } from "@/lib/domain";
 import { GRUPO_LABEL } from "@/lib/labels";
 import { PARQ_BLOQUEIO_MSG, parqBloqueiaPrescricao } from "./parq";
-import { alvoSemanalGrupo, alvosComAjustePessoal, equilibrarVolume, ordenarPorPrioridade, volumeSemanalDasSessoes, type SessaoParaEquilibrar } from "./equilibrar-volume";
+import { alvoSemanalGrupo, alvosComAjustePessoal, GRUPOS_PRINCIPAIS, equilibrarVolume, ordenarPorPrioridade, volumeSemanalDasSessoes, type SessaoParaEquilibrar } from "./equilibrar-volume";
 import {
   exerciseAllowed,
   parseRestricoes,
@@ -154,16 +155,12 @@ function escolherDivisao(dias: number): { divisao: Divisao; templates: SessaoTem
     };
   }
   if (dias === 5) {
+    // Upper/Lower em 5 dias: cada grupo 2–3×/semana. O PPL de 5 dias deixava pernas 1×/semana,
+    // abaixo do piso de séries (ex.: glúteo com 4 séries no intermediário).
     return {
-      divisao: "ppl",
-      why: "5 dias → Push/Pull/Legs (Push/Pull/Legs/Push/Pull) para volume semanal na faixa sem sessões longas",
-      templates: [
-        { id: "sess-push-a", nome: "Push A", slots: pushSlots("a") },
-        { id: "sess-pull-a", nome: "Pull A", slots: pullSlots("a") },
-        { id: "sess-legs-a", nome: "Legs A", slots: legsSlots("a") },
-        { id: "sess-push-b", nome: "Push B", slots: pushSlots("b") },
-        { id: "sess-pull-b", nome: "Pull B", slots: pullSlots("b") },
-      ],
+      divisao: "upper_lower",
+      why: "5 dias → Upper/Lower (Upper A/Lower A/Upper B/Lower B/Upper A2): todo grupo treina pelo menos 2×/semana",
+      templates: seq(["upper", "lower", "upper", "lower", "upper"]),
     };
   }
   return {
@@ -409,14 +406,14 @@ const SLOT_REFORCO: Partial<Record<GrupoMuscular, Slot>> = {
   biceps: { padrao: "flexao_cotovelo", prefer: ["rosca_cabo", "rosca_martelo", "rosca_direta", "rosca_inclinada", "rosca_scott"] },
   triceps: { padrao: "extensao_cotovelo", prefer: ["triceps_corda", "triceps_maquina", "triceps_pulley", "triceps_overhead_cabo", "triceps_halteres"] },
   quadriceps: { padrao: "extensao_joelho", prefer: ["cadeira_extensora"] },
-  isquiotibiais: { padrao: "flexao_joelho", prefer: ["mesa_flexora", "cadeira_flexora_sentada"] },
-  gluteos: { padrao: "dobradica_quadril", composto: true, prefer: ["hip_thrust", "hip_thrust_maquina", "ponte_gluteo"] },
-  panturrilhas: { padrao: "flexao_plantar", prefer: ["panturrilha_pe", "panturrilha_sentado", "panturrilha_leg_press"] },
+  isquiotibiais: { padrao: "flexao_joelho", prefer: ["mesa_flexora", "cadeira_flexora_sentada", "flexora_halter", "flexora_nordica"] },
+  gluteos: { padrao: "dobradica_quadril", composto: true, prefer: ["hip_thrust", "hip_thrust_maquina", "hip_thrust_halter", "ponte_gluteo", "ponte_gluteo_unilateral"] },
+  panturrilhas: { padrao: "flexao_plantar", prefer: ["panturrilha_pe", "panturrilha_sentado", "panturrilha_leg_press", "panturrilha_halter", "panturrilha_peso_corporal"] },
 };
 
 /** Reserva quando o exercício do slot principal já está no treino (ex.: extensora já usada → leg press). */
 const SLOT_REFORCO_2: Partial<Record<GrupoMuscular, Slot>> = {
-  quadriceps: { padrao: "agachamento", prefer: ["leg_press", "hack_squat", "agachamento_goblet"] },
+  quadriceps: { padrao: "agachamento", prefer: ["leg_press", "hack_squat", "agachamento_goblet", "agachamento_peso_corporal", "afundo_peso_corporal"] },
   peito: { padrao: "empurrar_horizontal", composto: true, prefer: ["supino_maquina", "supino_halteres"] },
   isquiotibiais: { padrao: "dobradica_quadril", prefer: ["rdl_halteres", "stiff_rdl"] },
   panturrilhas: { padrao: "flexao_plantar", prefer: ["panturrilha_sentado", "panturrilha_leg_press"] },
@@ -428,6 +425,7 @@ const SLOT_OPCIONAL: Record<GrupoOpcional, Slot> = {
   antebracos: { padrao: "antebraco_pegada", prefer: ["rosca_inversa", "rosca_punho", "farmer_walk", "rosca_punho_invertida"] },
   abdutores: { padrao: "abducao_quadril", prefer: ["cadeira_abdutora", "abducao_quadril_polia", "abducao_deitado_lado", "monster_walk"] },
   adutores: { padrao: "aducao_quadril", prefer: ["cadeira_adutora", "aducao_quadril_polia", "agachamento_sumo_adutores", "copenhagen_plank"] },
+  trapezio: { padrao: "encolhimento", prefer: ["encolhimento_halteres", "encolhimento_barra", "encolhimento_maquina"] },
 };
 
 function faseDoTemplate(id: string): string {
@@ -1020,11 +1018,48 @@ export function gerarPlanoFromPerfil(
       historico: opts.historico,
     });
     notasCobertura.push(...cob.notas.map((n) => (faseDefs.length > 1 ? `${f.prefix ? "Fase 2" : "Fase 1"}: ${n}` : n)));
+    // Primeiro cabe no tempo (o treino-base pode sair acima); depois o equilíbrio usa o tempo que
+    // sobra pros músculos abaixo do piso (ex.: panturrilha no Full Body de 3 dias).
+    const tempoCtx = {
+      catalog,
+      perfil: ctxVolume.perfil,
+      duracao: ctxVolume.duracao,
+      limiteMin: Math.round(perfil.minutos_por_sessao * 1.1),
+    };
+    const corteBase = caberNoTempo(paraEquilibrar, tempoCtx);
     let r = equilibrarVolume(paraEquilibrar, ctxVolume);
     // Ajuste pessoal por músculo (aprendido no fechamento do bloco): parte do volume já equilibrado.
     const alvos = alvosComAjustePessoal(volumeSemanalDasSessoes(paraEquilibrar, catalog), perfil.ajuste_volume_musculo, ctxVolume.perfil);
     if (alvos.size) r = equilibrarVolume(paraEquilibrar, { ...ctxVolume, alvos });
     notasVolume.push(...r.notas.map((n) => (faseDefs.length > 1 ? `${f.prefix ? "Fase 2" : "Fase 1"}: ${n}` : n)));
+    // Nenhum músculo principal fica zerado na semana (ex.: panturrilha no Full Body curto): entra com
+    // 2 séries no treino mais curto que aceite o exercício; o corte por tempo tira de quem tem mais folga.
+    {
+      const volAgora = volumeSemanalDasSessoes(paraEquilibrar, catalog);
+      for (const gr of GRUPOS_PRINCIPAIS) {
+        if ((volAgora.get(gr)?.efetivo ?? 0) > 0) continue;
+        const ordem = [...paraEquilibrar].sort((a, b) => ctxVolume.duracao(a.prescricoes) - ctxVolume.duracao(b.prescricoes));
+        for (const sessAlvo of ordem) {
+          if (sessAlvo.tipo === "upper" || sessAlvo.tipo === "push" || sessAlvo.tipo === "pull") {
+            if (["quadriceps", "isquiotibiais", "gluteos", "panturrilhas"].includes(gr)) continue;
+          }
+          if (sessAlvo.tipo === "lower" || sessAlvo.tipo === "legs") {
+            if (!["quadriceps", "isquiotibiais", "gluteos", "panturrilhas"].includes(gr)) continue;
+          }
+          const nova = ctxVolume.criarPrescricao(gr, sessAlvo, 2);
+          if (nova) {
+            sessAlvo.prescricoes.push(nova);
+            notasVolume.push(`${GRUPO_LABEL[gr] ?? gr} entrou com 2 séries pra não ficar sem treino direto na semana.`);
+            break;
+          }
+        }
+      }
+    }
+    // Confere de novo no fim (o ajuste pessoal e o músculo zerado podem ter somado séries).
+    const tempo = caberNoTempo(paraEquilibrar, tempoCtx);
+    if (corteBase.cortes + tempo.cortes > 0) {
+      notasVolume.push(`${faseDefs.length > 1 ? `${f.prefix ? "Fase 2" : "Fase 1"}: ` : ""}Pra caber em ${perfil.minutos_por_sessao} min por treino, tirei séries do que tinha mais volume na semana.`);
+    }
   }
   for (const sess of sessoes) {
     sess.prescricoes = ordenarPorPrioridade(sess.prescricoes, catalog, prioridades).map((p, i) => ({ ...p, ordem: i + 1 }));

@@ -159,7 +159,7 @@ export default function FeedbackPage() {
               <p className="text-xs text-muted">{seriesCount === 1 ? "série de trabalho" : "séries de trabalho"}</p>
             </div>
             <div>
-              <p className="load-num text-2xl font-bold">{dt?.descanso_medio_s != null ? formatarDescanso(dt.descanso_medio_s) : "—"}</p>
+              <p className="load-num whitespace-nowrap text-xl font-bold leading-8">{dt?.descanso_medio_s != null ? formatarDescanso(dt.descanso_medio_s) : "—"}</p>
               <p className="text-xs text-muted">descanso médio</p>
             </div>
           </div>

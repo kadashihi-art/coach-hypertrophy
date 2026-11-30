@@ -52,6 +52,8 @@ export const PadraoSchema = z.enum([
   /** Quadril: abdução (cadeira abdutora, polia, miniband) e adução (cadeira adutora, polia, Copenhagen). */
   "abducao_quadril",
   "aducao_quadril",
+  /** Trapézio superior: encolhimento (barra, halteres, máquina). */
+  "encolhimento",
 ]);
 export type Padrao = z.infer<typeof PadraoSchema>;
 
@@ -216,10 +218,10 @@ export function faixaVolume(grupo: string): { min: number; max: number } {
 }
 
 /** Grupos que o gerador só inclui se o usuário pedir (pontos fracos), em dose leve. */
-export const GRUPOS_OPCIONAIS: GrupoMuscular[] = ["abdomen", "antebracos", "abdutores", "adutores"];
+export const GRUPOS_OPCIONAIS: GrupoMuscular[] = ["abdomen", "antebracos", "abdutores", "adutores", "trapezio"];
 
 /** Grupos opcionais que o perfil pode pedir como ponto fraco. */
-export const GruposOpcionaisSchema = z.enum(["abdomen", "antebracos", "abdutores", "adutores"]);
+export const GruposOpcionaisSchema = z.enum(["abdomen", "antebracos", "abdutores", "adutores", "trapezio"]);
 export type GrupoOpcional = z.infer<typeof GruposOpcionaisSchema>;
 export function ehGrupoOpcional(g: string): g is GrupoOpcional {
   return (GruposOpcionaisSchema.options as readonly string[]).includes(g);

@@ -51,3 +51,9 @@ Efeito direto: a flexora sentada passa na frente da deitada.
 - **Coach:** o contexto da próxima sessão leva `por_que` de cada exercício. A conversa explica com esses estudos e não inventa outros.
 
 O plano salvo não muda sozinho. As escolhas novas valem ao montar ou refazer o plano, sempre com confirmação.
+
+## Catálogo por músculo e equipamento (30/11)
+Todo músculo principal tem exercício direto em academia, em casa com halteres e só com peso do corpo/elástico (`smoke:planos-niveis` confere).
+- Trapézio: encolhimento com barra, halteres e máquina (padrão novo `encolhimento`; grupo opcional, entra se você pedir).
+- Casa (halteres): panturrilha em pé com halter, hip thrust com halter, flexora deitado com halter.
+- Peso do corpo/elástico: flexão pike, elevação lateral com elástico, agachamento e afundo com peso do corpo, flexora nórdica, panturrilha no degrau, ponte de glúteo unilateral, rosca, tríceps e remada com elástico.

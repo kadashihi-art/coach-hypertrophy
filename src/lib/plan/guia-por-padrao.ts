@@ -202,11 +202,31 @@ const TEMPLATES: Partial<Record<Padrao, GuiaTemplate>> = {
     erros_comuns: ["Girar o quadril", "Prender a respiração demais"],
     cues: ["Quadril quieto"],
     contraindicacoes: ["Dor lombar aguda"],
+  },  encolhimento: {
+    setup: ["Em pé, peso ao lado do corpo ou à frente das coxas", "Braços esticados, ombros relaxados embaixo"],
+    execucao: ["Suba os ombros em direção às orelhas", "Segure 1 segundo no alto e desça devagar até alongar"],
+    erros_comuns: ["Girar os ombros em círculo", "Dobrar os cotovelos pra ajudar", "Jogar a cabeça pra frente"],
+    cues: ["Ombro na orelha", "Braço é só gancho"],
+    contraindicacoes: ["Dor no pescoço ou formigamento nos braços"],
   },
 };
 
-/** Guias próprios por exercício (abdutores e adutores). Têm prioridade sobre o guia do padrão. */
+/** Guias próprios por exercício (abdutores, adutores e alguns sem aparelho). Têm prioridade sobre o guia do padrão. */
 const GUIAS_EXERCICIO: Record<string, GuiaTemplate> = {
+  flexora_nordica: {
+    setup: ["Ajoelhado num colchonete, calcanhares presos (alguém segurando ou embaixo de um móvel firme)", "Corpo reto do joelho à cabeça"],
+    execucao: ["Desça o corpo pra frente o mais devagar que conseguir, sem dobrar o quadril", "Apoie as mãos no chão no fim e empurre de leve pra voltar"],
+    erros_comuns: ["Dobrar o quadril pra frente", "Cair rápido no começo"],
+    cues: ["Desça em 3 a 5 segundos", "Quadril esticado"],
+    contraindicacoes: ["Lesão recente no posterior da coxa"],
+  },
+  flexao_pike: {
+    setup: ["Mãos no chão na largura dos ombros, quadril alto (corpo em V invertido)", "Pés mais perto das mãos deixa mais difícil"],
+    execucao: ["Desça a cabeça entre as mãos, cotovelos pra trás", "Empurre o chão até esticar os braços"],
+    erros_comuns: ["Abrir os cotovelos pros lados", "Baixar o quadril (vira flexão comum)"],
+    cues: ["Quadril alto", "Cabeça passa entre as mãos"],
+    contraindicacoes: ["Dor no ombro ao empurrar acima da cabeça"],
+  },
   cadeira_abdutora: {
     setup: ["Sente com as costas apoiadas e as pernas fechadas nas almofadas", "Segure as alças e ajuste a abertura inicial"],
     execucao: ["Abra as pernas até o máximo confortável", "Segure 1 segundo e volte devagar, sem bater o peso"],

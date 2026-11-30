@@ -17,6 +17,7 @@ App PWA de treino de hipertrofia: o coach conversa em PT, e um motor determinís
   - `sugestao-exercicio.ts`: sinais do histórico (já fez, tendência, travado, dor recente) para ranquear a troca e desempatar o gerador ao refazer o plano.
   - `agenda-semanal.ts`: agenda única de planos com fases (Hoje, faixa e calendário usam a mesma). Cada semana do plano tem os treinos do microciclo, só em dia de treino; o que foi feito/pulado/marcado à mão sai da fila; treino perdido vira pendente no próximo dia de treino (nunca em folga) e o dia perdido aparece como pendente. `pendente.ts` e `projecao.ts` usam esta; planos antigos sem fases seguem a agenda legada. `proximaSessao` sugere o primeiro treino desta agenda. Com `perfil.dias_treino_semana` (card no calendário), os treinos caem nesses dias da semana, na ordem do microciclo.
   - `mesociclo.ts`: semana real do bloco pela data (`mesocicloEfetivo`). O `semana_atual` salvo fica em 1; use sempre o efetivo. Deload programado (R6) só na última semana.
+  - `caber-no-tempo.ts`: cada treino gerado cabe no tempo do perfil (+10%), cortando do músculo com mais folga; nenhum músculo principal fica zerado. Ver `docs/series-validas.md`.
   - `equilibrar-volume.ts`: volume do plano gerado (teto 20/semana e 10/sessão por músculo, piso por nível, +4 nos prioritários, dentro do tempo). Ver `docs/series-validas.md`.
   - `evidencia-exercicio.ts` e `cobertura-exercicios.ts`: escolha de exercícios por evidência de hipertrofia (nota por exercício, cobertura por músculo na semana, "por quê" com o estudo no plano, na troca e no contexto do coach). Só cite estudos cadastrados em `ESTUDOS`. Ver `docs/selecao-exercicios.md`.
   - `prioridades.ts`: prioridade muscular (sugestão pelo histórico + prévia sem gravar). Card em /plano/ajustar; muda o plano só com "Confirmar e remontar".
@@ -72,7 +73,7 @@ npm run smoke:engine && npm run smoke:plano && npm run smoke:coach && npm run sm
 npm run smoke:t5-arsenal && npm run smoke:perfil-calendario && npm run smoke:racional-hibrido
 npm run smoke:negociacao && npm run smoke:coleta && npm run smoke:tom
 npm run smoke:estrutura-series && npm run smoke:volume-plano && npm run smoke:prioridades && npm run smoke:conceitos
-npm run smoke:inteligencia && npm run smoke:fechamento-bloco && npm run smoke:tempo-curto && npm run smoke:inicio-treino && npm run smoke:selecao-exercicios && npm run smoke:agenda-semanal && npm run smoke:backup && npm run smoke:fim-treino
+npm run smoke:inteligencia && npm run smoke:fechamento-bloco && npm run smoke:tempo-curto && npm run smoke:inicio-treino && npm run smoke:selecao-exercicios && npm run smoke:agenda-semanal && npm run smoke:backup && npm run smoke:fim-treino && npm run smoke:planos-niveis && npm run smoke:alertas-volume
 ```
 
 ## Fluxo

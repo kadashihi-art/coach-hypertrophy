@@ -92,7 +92,7 @@ export const PADRAO_LABEL: Record<string, string> = {
   abducao_ombro: "abdução de ombro", flexao_cotovelo: "flexão de cotovelo", extensao_cotovelo: "extensão de cotovelo",
   flexao_ombro: "flexão de ombro", rotacao_externa: "rotação externa", core_antiextensao: "core antiextensão",
   core_antirotacao: "core antirrotação", antebraco_pegada: "antebraço e pegada",
-  abducao_quadril: "abdução de quadril", aducao_quadril: "adução de quadril",
+  abducao_quadril: "abdução de quadril", aducao_quadril: "adução de quadril", encolhimento: "encolhimento de ombros",
 };
 export function labelPadrao(p: string): string {
   return PADRAO_LABEL[p] ?? p.replace(/_/g, " ");
