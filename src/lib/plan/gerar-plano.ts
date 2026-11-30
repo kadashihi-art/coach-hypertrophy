@@ -24,7 +24,6 @@ import { posicionarDescanso, microcicloTexto } from "./estrutura";
 import { dividirSemanasDoPlano, SEMANAS_MESOCICLO } from "./semanas";
 import { derivarRacional } from "./racional";
 import { findAlt } from "./alternativa";
-import { caberNoTempo } from "./caber-no-tempo";
 import { garantirCobertura } from "./cobertura-exercicios";
 import { bonusHipertrofia } from "./evidencia-exercicio";
 import { GRUPOS_OPCIONAIS, incrementoCargaKg, type GrupoOpcional } from "@/lib/domain";
@@ -1018,22 +1017,13 @@ export function gerarPlanoFromPerfil(
       historico: opts.historico,
     });
     notasCobertura.push(...cob.notas.map((n) => (faseDefs.length > 1 ? `${f.prefix ? "Fase 2" : "Fase 1"}: ${n}` : n)));
-    // Primeiro cabe no tempo (o treino-base pode sair acima); depois o equilíbrio usa o tempo que
-    // sobra pros músculos abaixo do piso (ex.: panturrilha no Full Body de 3 dias).
-    const tempoCtx = {
-      catalog,
-      perfil: ctxVolume.perfil,
-      duracao: ctxVolume.duracao,
-      limiteMin: Math.round(perfil.minutos_por_sessao * 1.1),
-    };
-    const corteBase = caberNoTempo(paraEquilibrar, tempoCtx);
     let r = equilibrarVolume(paraEquilibrar, ctxVolume);
     // Ajuste pessoal por músculo (aprendido no fechamento do bloco): parte do volume já equilibrado.
     const alvos = alvosComAjustePessoal(volumeSemanalDasSessoes(paraEquilibrar, catalog), perfil.ajuste_volume_musculo, ctxVolume.perfil);
     if (alvos.size) r = equilibrarVolume(paraEquilibrar, { ...ctxVolume, alvos });
     notasVolume.push(...r.notas.map((n) => (faseDefs.length > 1 ? `${f.prefix ? "Fase 2" : "Fase 1"}: ${n}` : n)));
     // Nenhum músculo principal fica zerado na semana (ex.: panturrilha no Full Body curto): entra com
-    // 2 séries no treino mais curto que aceite o exercício; o corte por tempo tira de quem tem mais folga.
+    // 2 séries no treino mais curto que aceite o exercício.
     {
       const volAgora = volumeSemanalDasSessoes(paraEquilibrar, catalog);
       for (const gr of GRUPOS_PRINCIPAIS) {
@@ -1054,11 +1044,6 @@ export function gerarPlanoFromPerfil(
           }
         }
       }
-    }
-    // Confere de novo no fim (o ajuste pessoal e o músculo zerado podem ter somado séries).
-    const tempo = caberNoTempo(paraEquilibrar, tempoCtx);
-    if (corteBase.cortes + tempo.cortes > 0) {
-      notasVolume.push(`${faseDefs.length > 1 ? `${f.prefix ? "Fase 2" : "Fase 1"}: ` : ""}Pra caber em ${perfil.minutos_por_sessao} min por treino, tirei séries do que tinha mais volume na semana.`);
     }
   }
   for (const sess of sessoes) {

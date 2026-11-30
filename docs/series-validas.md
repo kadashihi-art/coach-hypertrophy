@@ -76,9 +76,5 @@ Upper/Lower em 5 dias ou PPL em 6 resolvem, por escolha do usuário.
 Quando há histórico, o exemplo usa os números do usuário (ex.: "Seu 1RM estimado no supino é ~107 kg, então seu 10RM fica perto de 80 kg").
 
 
-## Tempo de cada treino (`src/lib/plan/caber-no-tempo.ts`)
-Cada treino gerado cabe no tempo do perfil (+10%). Antes, o equilíbrio respeitava o tempo só ao acrescentar séries, e o treino-base podia sair bem acima (45 min escolhidos, treino de 65; 60 min, treino de 83).
-- Ordem: cobertura → corta pelo tempo → equilíbrio usa o tempo que sobra → músculo principal zerado entra com 2 séries → corta de novo.
-- O corte tira uma série do músculo com mais folga acima do piso na semana (isolador antes de composto), nunca abaixo de 2 séries; sem série pra tirar, sai o último isolador de um músculo que tem outro exercício na semana; nunca menos de 3 exercícios por treino.
-- Nenhum músculo principal fica zerado (ex.: panturrilha no Full Body de 2–3 dias).
-- Smoke: `smoke:planos-niveis` (135 planos: 3 níveis × 2–6 dias × 45/60/90 min × academia, casa com halteres e peso do corpo).
+## Nenhum músculo principal zerado
+Depois do equilíbrio, músculo principal sem nenhuma série na semana (ex.: panturrilha no Full Body de 2–3 dias) entra com 2 séries no treino mais curto que aceite o exercício. Smoke: `smoke:planos-niveis` (135 planos: 3 níveis × 2–6 dias × 45/60/90 min × academia, casa com halteres e peso do corpo).
