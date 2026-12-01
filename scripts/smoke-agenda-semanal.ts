@@ -179,7 +179,27 @@ function checarDia(st: AppState, hoje: string, tag: string) {
   ok(ag2.ocorrencias[1]!.data === "2026-11-09", `o de sábado anda pra segunda, não pro domingo (${ag2.ocorrencias[1]!.data})`);
 }
 
-// 5) Agenda é só leitura e determinística.
+// 5) Treino feito no dia da própria ocorrência não vira pendente só porque a mesma sessão
+//    voltou na semana anterior (o dia em que você treinou continua como feito).
+{
+  const INI3 = "2026-11-22"; // domingo
+  const plano3 = { ...g.plano, mesociclo: { ...g.plano.mesociclo, data_inicio: INI3 } };
+  let st3: AppState = { ...inicial, plano: plano3, sessoes: agendarSessoes(g.sessoes, plano3, INI3) };
+  // Faz os outros treinos da semana 1 e deixa o Upper A (segunda) para depois.
+  for (const nome of ["Lower A", "Upper B", "Lower B"]) {
+    const s = st3.sessoes.find((x) => x.nome === nome)!;
+    st3 = treinar(st3, s.id, s.data!);
+  }
+  // Treina o Upper A na segunda da semana 2, que também é o dia dele no microciclo.
+  const upperA = st3.sessoes.find((x) => x.nome === "Upper A")!;
+  st3 = treinar(st3, upperA.id, "2026-11-30");
+  const ag3 = agendaEfetiva(st3, "2026-12-01");
+  ok(!ag3.pendentes.some((p) => p.data_original === "2026-11-30"), "Upper A treinado em 30/11 não aparece como pendente de 30/11");
+  const dia = derivarDias(projetarOcorrencias(st3, "2026-12-01", ag3), ["2026-11-30"])[0]!;
+  ok(dia.status === "feito" && dia.nome === "Upper A", "30/11 aparece como feito (Upper A)");
+}
+
+// 6) Agenda é só leitura e determinística.
 {
   const antes = JSON.stringify(inicial);
   const a = JSON.stringify(montarAgendaSemanal(inicial, add(INI, 3)));

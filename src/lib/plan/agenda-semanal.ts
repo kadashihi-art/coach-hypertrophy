@@ -124,10 +124,36 @@ export function montarAgendaSemanal(
   consumo.sort((a, b) => a.data.localeCompare(b.data));
 
   const fila: Array<{ id: string; previsto: string }> = [];
+  /**
+   * Qual ocorrência da fila o treino realizado consumiu. O mesmo treino volta em todas as semanas
+   * do microciclo, então `findIndex` pelo id errava: pegava sempre a ocorrência mais antiga e,
+   * quando você treinava no dia da ocorrência nova, esse dia terminava marcado como pendente.
+   * Aqui vale a ocorrência mais próxima do dia em que o treino aconteceu (empate: a que já passou),
+   * para o dia treinado ficar como feito e a falta real continuar na fila.
+   */
+  const indiceDaOcorrencia = (ev: { id: string; data: string }) => {
+    let melhor = -1;
+    let menorDistancia = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < fila.length; i++) {
+      const f = fila[i]!;
+      if (f.id !== ev.id) continue;
+      const distancia = Math.abs(diasEntre(f.previsto, ev.data));
+      const jaPassou = ev.data >= f.previsto;
+      if (
+        melhor < 0 ||
+        distancia < menorDistancia ||
+        (distancia === menorDistancia && jaPassou && fila[melhor]!.previsto > ev.data)
+      ) {
+        melhor = i;
+        menorDistancia = distancia;
+      }
+    }
+    return melhor;
+  };
   const consumir = (ate: string, desde: string) => {
     for (const ev of consumo) {
       if (ev.data < desde || ev.data > ate) continue;
-      const i = fila.findIndex((f) => f.id === ev.id);
+      const i = indiceDaOcorrencia(ev);
       if (i >= 0) fila.splice(i, 1);
     }
   };
