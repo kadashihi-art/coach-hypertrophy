@@ -27,7 +27,7 @@ import {
 } from "@/components/ui";
 import { addDaysIso } from "@/lib/plan/calendario";
 import { treinoAbertoAntigo } from "@/lib/treino/sessao-aberta";
-import { aplicarReposicoes, semReposicao, textoReposicoes } from "@/lib/treino/reposicao";
+import { reposicaoDoDia, semReposicao, textoReposicoes } from "@/lib/treino/reposicao";
 import {
   hojeIsoSaoPaulo,
   proximaSessao,
@@ -293,13 +293,13 @@ export default function HojePage() {
           : temAgenda && hoje && !sessHoje
             ? "descanso"
             : "novo";
-  // Reposição: volume que faltou num treino anterior entra hoje nos exercícios do mesmo músculo (prévia do início).
+  // Reposição: o que faltou na semana (por músculo) entra hoje nos exercícios do mesmo músculo (prévia do início).
   const reposHoje =
-    estadoHero === "novo" && sess && hoje && sess.reposicoes_pendentes?.length
-      ? aplicarReposicoes({
+    estadoHero === "novo" && sess && hoje
+      ? reposicaoDoDia({
+          state,
+          sessaoId: sess.id,
           prescricoes: tempoPreview?.prescricoes ?? deloadPreview?.prescricoes ?? semReposicao(sess.prescricoes),
-          reposicoes: sess.reposicoes_pendentes,
-          exercicios: state.exercicios,
           hoje,
           deload: ehSemanaDeload(meso),
         })
@@ -361,7 +361,7 @@ export default function HojePage() {
       id: "reposicao",
       tom: "info",
       titulo: "Repondo o que faltou",
-      texto: `Hoje entram as ${textoReposicoes(reposHoje.aplicadas, state.exercicios)}. Só hoje, e a carga não muda.`,
+      texto: `Ficaram faltando séries na semana, então hoje entram ${textoReposicoes(reposHoje.aplicadas, state.exercicios)}. Só hoje, e a carga não muda.`,
     });
   }
   if (!parqBloqueado && deloadResumo) {

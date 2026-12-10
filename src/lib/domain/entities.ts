@@ -151,25 +151,12 @@ export const PrescricaoSchema = z.object({
   /** Pulado só hoje pelo modo de tempo curto (src/lib/inteligencia/tempo-curto.ts). Some no próximo início do treino. */
   pulado_hoje: z.boolean().optional(),
   /**
-   * Séries a mais só hoje para repor o volume que faltou num treino anterior (src/lib/treino/reposicao.ts).
+   * Séries a mais só hoje para repor o volume que faltou na semana (src/lib/treino/reposicao.ts).
    * Já estão em `series` e em `ajuste_series_dia`; aqui só para mostrar. Some no próximo início.
    */
   series_reposicao: z.number().int().positive().optional(),
 });
 export type Prescricao = z.infer<typeof PrescricaoSchema>;
-
-/** Volume de um músculo que ficou faltando num treino, esperando o próximo treino desse músculo. */
-export const ReposicaoSchema = z.object({
-  grupo: GrupoMuscularSchema,
-  series: z.number().int().positive(),
-  de_sessao_id: z.string(),
-  de_nome: z.string(),
-  /** Dia do treino em que faltou (YYYY-MM-DD, São Paulo). Expira em 7 dias. */
-  de_data: z.string(),
-  /** Exercícios previstos desse músculo que ficaram sem série (prioridade ao repor). */
-  nao_feitos: z.array(z.string()).default([]),
-});
-export type Reposicao = z.infer<typeof ReposicaoSchema>;
 
 export const VolumePorGrupoSchema = z.object({
   grupo: GrupoMuscularSchema,
@@ -520,18 +507,17 @@ export const SessaoSchema = SessaoBaseSchema.extend({
   snapshot_conclusao: SnapshotConclusaoSchema.optional(),
   /** Exercícios e séries previstos quando o treino começou (volume previsto por músculo). */
   plano_do_dia: z.array(z.object({ exercicio_id: z.string(), series: z.number().int().nonnegative() })).optional(),
-  /** Exercícios de outros treinos esperando este (entram no próximo início). */
-  reposicoes_pendentes: z.array(ReposicaoSchema).optional(),
-  /** Reposições que entraram no início deste treino (voltam a pendentes se ele for recomeçado). */
-  reposicoes_aplicadas: z.array(ReposicaoSchema).optional(),
-  /** Ao concluir: volume que faltou por músculo e para quais treinos foi. Só para mostrar no fim do treino. */
+  /**
+   * Ao concluir: o que ainda falta na semana por músculo e em quais treinos da semana deve entrar.
+   * Só para mostrar no fim do treino (a reposição é recalculada na hora, ao começar cada treino).
+   */
   reposicoes_geradas: z
     .array(
       z.object({
         grupo: GrupoMuscularSchema,
         faltou: z.number().int().positive(),
         nao_feitos: z.array(z.string()).default([]),
-        destinos: z.array(z.object({ sessao_id: z.string(), nome: z.string(), series: z.number().int().positive() })),
+        destinos: z.array(z.object({ sessao_id: z.string(), nome: z.string(), series: z.number().int().positive() })).default([]),
       }),
     )
     .optional(),

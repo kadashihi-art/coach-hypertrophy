@@ -1,6 +1,7 @@
 "use client";
 
 import { ehSeriePreparatoria } from "@/lib/domain/enums";
+import type { Sessao } from "@/lib/domain";
 import { alertaVolumeAindaVale, alertaVolumeValido } from "@/lib/engine/alertas-volume";
 import { inicioDeUso } from "@/lib/inicio";
 import { semCodigoRegra } from "@/lib/llm/tom";
@@ -27,6 +28,15 @@ import { projetarOcorrencias } from "@/lib/plan/projecao";
 import { useClientValue } from "@/lib/use-client-value";
 
 /** T6 — Análise pós-treino com evidência, R# e volume vs planejado */
+/** "Entra no Lower B (+4)" / o que não cabe nesta semana. */
+function destinoReposicao(r: NonNullable<Sessao["reposicoes_geradas"]>[number]): string {
+  const series = (n: number) => (n === 1 ? "1 série" : `${n} séries`);
+  if (!r.destinos.length) return "Não tem outro treino desse músculo nesta semana. Na segunda a conta zera.";
+  const vai = `Entra no ${r.destinos.map((d) => `${d.nome} (+${d.series})`).join(" e no ")}`;
+  const resto = r.faltou - r.destinos.reduce((n, d) => n + d.series, 0);
+  return resto > 0 ? `${vai}; ${series(resto)} não ${resto === 1 ? "cabe" : "cabem"} nesta semana.` : `${vai}.`;
+}
+
 export default function FeedbackPage() {
   const { state } = useApp();
   const { alternado } = useModoCarga();
@@ -173,9 +183,9 @@ export default function FeedbackPage() {
       </section>
 
       {lastSess?.reposicoes_geradas?.length ? (
-        <section data-testid="reposicoes" aria-label="Volume que faltou">
+        <section data-testid="reposicoes" aria-label="Volume que falta na semana">
           <Card className="mb-4">
-            <p className="mb-2 text-sm font-semibold">Ficou faltando hoje</p>
+            <p className="mb-2 text-sm font-semibold">Falta na semana</p>
             <ul className="space-y-2 text-sm">
               {lastSess.reposicoes_geradas.map((r) => (
                 <li key={r.grupo}>
@@ -183,16 +193,14 @@ export default function FeedbackPage() {
                     {labelGrupo(r.grupo)}: {r.faltou === 1 ? "1 série" : `${r.faltou} séries`}
                   </span>
                   {r.nao_feitos.length ? (
-                    <span className="text-muted"> ({r.nao_feitos.map((id) => nomeEx(id)?.nome ?? id).join(", ")} sem série)</span>
+                    <span className="text-muted"> (sem série: {r.nao_feitos.map((id) => nomeEx(id)?.nome ?? id).join(", ")})</span>
                   ) : null}
-                  <span className="block text-xs text-muted">
-                    Vai para {r.destinos.map((d) => `${d.nome} (+${d.series})`).join(" e ")}
-                  </span>
+                  <span className="block text-xs text-muted">{destinoReposicao(r)}</span>
                 </li>
               ))}
             </ul>
             <p className="mt-2 text-xs text-muted">
-              Contei o volume por músculo: o que você fez no lugar, do mesmo músculo, já desconta. As séries entram nos exercícios desse músculo do próximo treino, só naquele dia, e a carga não muda.
+              Contei o volume da semana por músculo: o que você fez no lugar ou a mais, do mesmo músculo, já desconta. As séries entram nos exercícios desse músculo dos próximos treinos da semana, só naquele dia, e a carga não muda. Na segunda a conta zera.
             </p>
           </Card>
         </section>

@@ -74,10 +74,8 @@ export function trocarTreinoHoje(
               data_manual: undefined,
               iniciada_em: undefined,
               finalizada_em: undefined,
-              // Reposição que entrou ao abrir volta a esperar por ele.
+              // A reposição que entrou ao abrir sai (é recalculada no próximo início).
               prescricoes: semReposicao(x.prescricoes),
-              reposicoes_pendentes: x.reposicoes_aplicadas ?? x.reposicoes_pendentes,
-              reposicoes_aplicadas: undefined,
               plano_do_dia: undefined,
             }
           : x,

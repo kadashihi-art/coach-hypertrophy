@@ -7,8 +7,7 @@
  *   saem) e as sessões planejadas voltam a usar essas cargas. Só quando é o último treino
  *   concluído com aqueles exercícios: senão desfazer apagaria a progressão de um treino depois.
  * - O volume semanal é recalculado das séries que ficaram (não conta o treino apagado).
- * - Reposições: as que entraram neste treino voltam a esperar por ele; as que ele mandou para
- *   outros treinos (exercício não feito) saem, porque o treino vai ser refeito.
+ * - Reposição: as séries a mais saem; a falta da semana é recalculada ao começar de novo.
  * - Alertas de volume salvos ficam (evitam reaplicar o mesmo ajuste ao concluir de novo); a tela
  *   só mostra os que ainda batem com o volume real (`alertaVolumeAindaVale`).
  */
@@ -84,21 +83,14 @@ export function recomecarTreinoHoje(state: AppState, sessaoId: string, hoje: str
         duracao_real_min: null,
         prescricoes: comEstado(semReposicao(limparPulos(voltarParaBase(x.prescricoes)))),
         plano_do_dia: undefined,
-        reposicoes_pendentes: x.reposicoes_aplicadas ?? x.reposicoes_pendentes,
-        reposicoes_aplicadas: undefined,
         reposicoes_geradas: undefined,
         rest_timer: { status: "idle" as const, segundos_totais: 0, segundos_restantes: 0 },
       };
     }
-    let y = x;
-    if (y.reposicoes_pendentes?.some((r) => r.de_sessao_id === sessaoId)) {
-      const resto = y.reposicoes_pendentes.filter((r) => r.de_sessao_id !== sessaoId);
-      y = { ...y, reposicoes_pendentes: resto.length ? resto : undefined };
+    if (mudouEstado && (x.status === "planejada" || x.status === "parcial")) {
+      return { ...x, prescricoes: comEstado(x.prescricoes) };
     }
-    if (mudouEstado && (y.status === "planejada" || y.status === "parcial")) {
-      return { ...y, prescricoes: comEstado(y.prescricoes) };
-    }
-    return y;
+    return x;
   });
 
   const ativo = state.active_sessao_id === sessaoId;

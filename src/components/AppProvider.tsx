@@ -43,7 +43,7 @@ import { hojeIsoSaoPaulo, proximaSessao, sessoesDoPlano } from "@/lib/plan/proxi
 import { corrigirDataDoTreinoNoturno, liberarParaHoje, treinoAbertoAntigo } from "@/lib/treino/sessao-aberta";
 import { comVolumeRecalculado } from "@/lib/engine/volume";
 import { recomecarTreinoHoje } from "@/lib/treino/recomecar";
-import { aplicarReposicoes, planejarReposicoes, semReposicao } from "@/lib/treino/reposicao";
+import { faltaAoEncerrar, reposicaoDoDia, semReposicao } from "@/lib/treino/reposicao";
 import { trocarTreinoHoje } from "@/lib/plan/trocar-hoje";
 import { estimateDurationMin, gerarPlanoFromPerfil } from "@/lib/plan/gerar-plano";
 import {
@@ -711,11 +711,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
             duracao: (ps) => estimateDurationMin(ps, s.exercicios),
           }).prescricoes
         : deload.prescricoes;
-      // Volume que faltou num treino anterior entra hoje nos exercícios do mesmo músculo (só hoje).
-      const repos = aplicarReposicoes({
+      // O que faltou na semana (por músculo) entra hoje nos exercícios do mesmo músculo (só hoje).
+      const repos = reposicaoDoDia({
+        state: { ...s, registros },
+        sessaoId: sid,
         prescricoes: doDia,
-        reposicoes: sess.reposicoes_pendentes,
-        exercicios: s.exercicios,
         hoje: hojeIso,
         deload: ehSemanaDeload(mesoHoje),
       });
@@ -761,10 +761,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
             ? {
                 ...x,
                 prescricoes,
-                // O que estava previsto ao começar: ao encerrar, o que ficou sem série vai pro próximo treino.
+                // O que estava previsto ao começar (sem a reposição): base da conta semanal por músculo.
                 plano_do_dia: ativos(prescricoes).map((p) => ({ exercicio_id: p.exercicio_id, series: p.series - (p.series_reposicao ?? 0) })),
-                reposicoes_pendentes: undefined,
-                reposicoes_aplicadas: repos.usadas.length ? repos.usadas : undefined,
                 reposicoes_geradas: undefined,
                 status: "em_andamento" as const,
                 data: hojeIso,
@@ -1016,17 +1014,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const r = concluirSessao(s, { gravarSnapshot: true });
       decisoes = r.decisoes;
       if (!sid) return r.state;
-      // Exercício previsto que ficou sem série vai pro próximo treino do mesmo músculo (só naquele dia).
-      const rep = planejarReposicoes(r.state, sid, hojeIsoSaoPaulo());
+      // O que ainda falta na semana, por músculo, e em quais treinos da semana entra (só para mostrar).
+      const hoje = hojeIsoSaoPaulo();
+      const geradas = faltaAoEncerrar(r.state, sid, hoje, ehSemanaDeload(mesocicloEfetivo(r.state, hoje)));
       return {
-        ...rep.state,
-        sessoes: rep.state.sessoes.map((x) =>
+        ...r.state,
+        sessoes: r.state.sessoes.map((x) =>
           x.id === sid
             ? {
                 ...x,
                 // Reposição feita hoje não vira base do treino (ele se repete toda semana).
                 prescricoes: semReposicao(x.prescricoes),
-                reposicoes_geradas: rep.geradas.length ? rep.geradas : undefined,
+                reposicoes_geradas: geradas.length ? geradas : undefined,
               }
             : x,
         ),
