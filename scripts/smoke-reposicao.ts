@@ -3,7 +3,9 @@
  * - Perna (quinta): sem Stiff e sem Hip thrust, com cadeira abdutora no lugar → faltam isquiotibiais
  *   e glúteos; o que a abdutora fez por tabela desconta; entra no Lower B da mesma semana.
  * - Feita a reposição, a falta zera (não repõe duas vezes). Séries a mais em outro dia compensam.
- * - Segunda-feira zera. Troca por exercício do mesmo músculo não deixa falta.
+ * - Virada de semana: o que a semana terminou devendo passa UMA vez para a seguinte (não vira
+ *   dívida eterna); semana passada de deload não passa nada.
+ * - Troca por exercício do mesmo músculo não deixa falta.
  * - Treino sem série, músculo só por tabela, teto 10/sessão, deload, recomeçar.
  * - Carga do exercício não feito não muda; base do plano não muda.
  */
@@ -119,21 +121,41 @@ const gIsq = ger.find((x) => x.grupo === "isquiotibiais");
 ok(gIsq?.faltou === 4 && gIsq.destinos[0]?.sessao_id === lowerB.id && gIsq.destinos[0]?.series === 4, `isquiotibiais: entram no ${gIsq?.destinos[0]?.nome} (+${gIsq?.destinos[0]?.series})`);
 ok(faltaAoEncerrar(comAgenda, lowerA.id, HOJE, true).length === 0, "deload: nada ao encerrar");
 const semOutro: AppState = { ...e1, sessoes: e1.sessoes.map((x) => (x.id === lowerB.id ? { ...x, data: "2026-12-15", data_manual: true } : x)) };
-ok((faltaAoEncerrar(semOutro, lowerA.id, HOJE).find((x) => x.grupo === "isquiotibiais")?.destinos.length ?? -1) === 0, "sem outro treino do músculo na semana: sem destino");
+const dSeg = faltaAoEncerrar(semOutro, lowerA.id, HOJE).find((x) => x.grupo === "isquiotibiais")?.destinos ?? [];
+ok(dSeg.length === 1 && dSeg[0]!.sessao_id === lowerB.id && dSeg[0]!.semana_seguinte === true && dSeg[0]!.series === 4, `sem outro treino na semana: vai para o ${dSeg[0]?.nome} da semana que vem (+${dSeg[0]?.series})`);
+const longe: AppState = { ...e1, sessoes: e1.sessoes.map((x) => (x.id === lowerB.id ? { ...x, data: "2026-12-22", data_manual: true } : x)) };
+ok((faltaAoEncerrar(longe, lowerA.id, HOJE).find((x) => x.grupo === "isquiotibiais")?.destinos.length ?? -1) === 0, "nem nesta nem na seguinte: sem destino");
 
 // —— Início do Lower B no sábado ——
 const lb = e1.sessoes.find((x) => x.id === lowerB.id)!;
 ok(JSON.stringify(lb.prescricoes.map((p) => p.series)) === JSON.stringify(lowerB.prescricoes.map((p) => p.series)), "base do Lower B não muda");
-const ap = reposicaoDoDia({ state: e1, sessaoId: lowerB.id, prescricoes: lb.prescricoes, hoje: SAB });
+const ap = reposicaoDoDia({ state: e1, prescricoes: lb.prescricoes, hoje: SAB });
 const por = (ex: string) => ap.prescricoes.find((p) => p.exercicio_id === ex)!;
 ok(por("cadeira_flexora_sentada").series === 7 && por("cadeira_flexora_sentada").series_reposicao === 4, "flexora do Lower B: +4 (isquiotibiais)");
 ok(por("hip_thrust_maquina").series === 7 && por("hip_thrust_maquina").series_reposicao === 4, "hip thrust máquina: +4 (glúteos)");
 ok(por("leg_press").series === 4 && !por("leg_press").series_reposicao, "leg press não muda");
 ok(ap.prescricoes.length === lb.prescricoes.length, "nenhum exercício novo entra");
 ok(semReposicao(ap.prescricoes).every((p) => !p.series_reposicao), "semReposicao tira a marca");
-ok(reposicaoDoDia({ state: e1, sessaoId: lowerB.id, prescricoes: lb.prescricoes, hoje: SAB, deload: true }).aplicadas.length === 0, "semana de deload: não repõe");
-ok(reposicaoDoDia({ state: e1, sessaoId: lowerB.id, prescricoes: lb.prescricoes, hoje: SEG_SEGUINTE }).aplicadas.length === 0, "semana seguinte: zera, não repõe");
-ok(falta(e1, SEG_SEGUINTE).length === 0, "segunda-feira: falta zerada");
+ok(reposicaoDoDia({ state: e1, prescricoes: lb.prescricoes, hoje: SAB, deload: true }).aplicadas.length === 0, "semana de deload: não repõe");
+// —— Virada de semana: passa uma vez ——
+const apSeg = reposicaoDoDia({ state: e1, prescricoes: lb.prescricoes, hoje: SEG_SEGUINTE });
+const porSeg = (ex: string) => apSeg.prescricoes.find((p) => p.exercicio_id === ex)!;
+ok(porSeg("cadeira_flexora_sentada").series_reposicao === 4 && porSeg("hip_thrust_maquina").series_reposicao === 4, "segunda seguinte: o que faltou na semana passada entra (+4/+4)");
+ok(apSeg.aplicadas.every((a) => a.da_semana_passada), "marcado como da semana passada");
+ok(de(falta(e1, SEG_SEGUINTE), "isquiotibiais")?.da_semana_passada === 4, "falta da semana seguinte traz 4 da passada");
+ok(falta(e1, "2026-12-21").length === 0, "duas semanas depois: não passa de novo");
+// Lower B na segunda seguinte sem a reposição: a falta segue nessa semana, mas não vai para a outra.
+const lbSeg = encerrar(emAndamento(e1, lowerB.id, regs(lowerB.id, lb.prescricoes.map((p) => [p.exercicio_id, p.series]), SEG_SEGUINTE), SEG_SEGUINTE), SEG_SEGUINTE);
+ok(de(falta(lbSeg, "2026-12-15"), "isquiotibiais")?.series === 4, "não repôs na segunda: ainda falta nessa semana");
+ok(falta(lbSeg, "2026-12-21").length === 0, "e não passa para a semana depois (sem dívida eterna)");
+// Lower B na segunda com a reposição feita: zera.
+const lbSegOk = encerrar(emAndamento({ ...e1, sessoes: e1.sessoes.map((x) => (x.id === lowerB.id ? { ...x, prescricoes: apSeg.prescricoes } : x)) }, lowerB.id, regs(lowerB.id, apSeg.prescricoes.map((p) => [p.exercicio_id, p.series]), SEG_SEGUINTE), SEG_SEGUINTE), SEG_SEGUINTE);
+ok(falta(lbSegOk, "2026-12-15").length === 0, "repôs na segunda: nada falta");
+// Semana passada de deload: não passa nada.
+const total = e1.plano!.mesociclo.total_semanas;
+const inicioDeload = new Date(Date.parse("2026-12-07T12:00:00Z") - 7 * (total - 1) * 86400_000).toISOString().slice(0, 10);
+const comDeload: AppState = { ...e1, plano: { ...e1.plano!, mesociclo: { ...e1.plano!.mesociclo, data_inicio: inicioDeload, foco: "acumulo" } } };
+ok(falta(comDeload, HOJE).length > 0 && falta(comDeload, SEG_SEGUINTE).length === 0, `semana passada de deload (bloco de ${total} semanas): não passa nada`);
 
 // Feita a reposição no Lower B, a falta da semana zera (não repõe duas vezes).
 const sB = { ...e1, sessoes: e1.sessoes.map((x) => (x.id === lowerB.id ? { ...x, prescricoes: ap.prescricoes } : x)) };

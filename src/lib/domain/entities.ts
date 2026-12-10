@@ -508,7 +508,7 @@ export const SessaoSchema = SessaoBaseSchema.extend({
   /** Exercícios e séries previstos quando o treino começou (volume previsto por músculo). */
   plano_do_dia: z.array(z.object({ exercicio_id: z.string(), series: z.number().int().nonnegative() })).optional(),
   /**
-   * Ao concluir: o que ainda falta na semana por músculo e em quais treinos da semana deve entrar.
+   * Ao concluir: o que ainda falta por músculo e em quais treinos deve entrar (desta semana ou o primeiro da seguinte).
    * Só para mostrar no fim do treino (a reposição é recalculada na hora, ao começar cada treino).
    */
   reposicoes_geradas: z
@@ -517,7 +517,19 @@ export const SessaoSchema = SessaoBaseSchema.extend({
         grupo: GrupoMuscularSchema,
         faltou: z.number().int().positive(),
         nao_feitos: z.array(z.string()).default([]),
-        destinos: z.array(z.object({ sessao_id: z.string(), nome: z.string(), series: z.number().int().positive() })).default([]),
+        destinos: z
+          .array(
+            z.object({
+              sessao_id: z.string(),
+              nome: z.string(),
+              series: z.number().int().positive(),
+              /** Dia previsto na agenda (YYYY-MM-DD), quando tem. */
+              data: z.string().optional(),
+              /** Vai para o primeiro treino desse músculo da semana seguinte (passa uma vez só). */
+              semana_seguinte: z.boolean().optional(),
+            }),
+          )
+          .default([]),
       }),
     )
     .optional(),

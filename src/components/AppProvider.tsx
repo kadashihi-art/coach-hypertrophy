@@ -714,7 +714,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // O que faltou na semana (por músculo) entra hoje nos exercícios do mesmo músculo (só hoje).
       const repos = reposicaoDoDia({
         state: { ...s, registros },
-        sessaoId: sid,
         prescricoes: doDia,
         hoje: hojeIso,
         deload: ehSemanaDeload(mesoHoje),

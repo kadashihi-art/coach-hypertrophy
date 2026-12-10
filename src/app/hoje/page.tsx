@@ -27,7 +27,7 @@ import {
 } from "@/components/ui";
 import { addDaysIso } from "@/lib/plan/calendario";
 import { treinoAbertoAntigo } from "@/lib/treino/sessao-aberta";
-import { reposicaoDoDia, semReposicao, textoReposicoes } from "@/lib/treino/reposicao";
+import { origemReposicoes, reposicaoDoDia, semReposicao, textoReposicoes } from "@/lib/treino/reposicao";
 import {
   hojeIsoSaoPaulo,
   proximaSessao,
@@ -298,7 +298,6 @@ export default function HojePage() {
     estadoHero === "novo" && sess && hoje
       ? reposicaoDoDia({
           state,
-          sessaoId: sess.id,
           prescricoes: tempoPreview?.prescricoes ?? deloadPreview?.prescricoes ?? semReposicao(sess.prescricoes),
           hoje,
           deload: ehSemanaDeload(meso),
@@ -361,7 +360,7 @@ export default function HojePage() {
       id: "reposicao",
       tom: "info",
       titulo: "Repondo o que faltou",
-      texto: `Ficaram faltando séries na semana, então hoje entram ${textoReposicoes(reposHoje.aplicadas, state.exercicios)}. Só hoje, e a carga não muda.`,
+      texto: `${origemReposicoes(reposHoje.aplicadas)}, então hoje entram ${textoReposicoes(reposHoje.aplicadas, state.exercicios)}. Só hoje, e a carga não muda.`,
     });
   }
   if (!parqBloqueado && deloadResumo) {
