@@ -172,6 +172,25 @@ export default function FeedbackPage() {
         </Card>
       </section>
 
+      {lastSess?.reposicoes_geradas?.length ? (
+        <section data-testid="reposicoes" aria-label="Exercícios que ficaram de fora">
+          <Card className="mb-4">
+            <p className="mb-2 text-sm font-semibold">Ficou de fora hoje</p>
+            <ul className="space-y-1 text-sm">
+              {lastSess.reposicoes_geradas.map((r) => (
+                <li key={r.exercicio_id}>
+                  <span className="font-medium">{nomeEx(r.exercicio_id)?.nome ?? "Exercício"}</span>
+                  <span className="text-muted">
+                    {" "}→ entra no {r.destino_nome} ({r.series === 1 ? "1 série" : `${r.series} séries`})
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-xs text-muted">A carga dele não muda por ter ficado de fora. A reposição vale só para aquele treino.</p>
+          </Card>
+        </section>
+      ) : null}
+
       {recordes.length ? (
         <section data-testid="recordes" aria-label="Recordes">
           <Card className="mb-4 border border-go/35">

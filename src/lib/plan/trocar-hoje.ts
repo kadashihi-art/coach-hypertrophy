@@ -17,6 +17,7 @@ import { marcarDia } from "./calendario";
 import { agendaEfetiva } from "./pendente";
 import { arquivarConclusao } from "./repetir";
 import { recomecarTreinoHoje } from "@/lib/treino/recomecar";
+import { semReposicao } from "@/lib/treino/reposicao";
 
 export type ResultadoTrocaHoje =
   | {
@@ -66,7 +67,19 @@ export function trocarTreinoHoje(
       ...s,
       sessoes: s.sessoes.map((x) =>
         ids.has(x.id)
-          ? { ...x, status: "planejada" as const, data: null, data_manual: undefined, iniciada_em: undefined, finalizada_em: undefined }
+          ? {
+              ...x,
+              status: "planejada" as const,
+              data: null,
+              data_manual: undefined,
+              iniciada_em: undefined,
+              finalizada_em: undefined,
+              // Reposição que entrou ao abrir volta a esperar por ele.
+              prescricoes: semReposicao(x.prescricoes),
+              reposicoes_pendentes: x.reposicoes_aplicadas ?? x.reposicoes_pendentes,
+              reposicoes_aplicadas: undefined,
+              plano_do_dia: undefined,
+            }
           : x,
       ),
     };

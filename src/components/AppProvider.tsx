@@ -43,6 +43,7 @@ import { hojeIsoSaoPaulo, proximaSessao, sessoesDoPlano } from "@/lib/plan/proxi
 import { corrigirDataDoTreinoNoturno, liberarParaHoje, treinoAbertoAntigo } from "@/lib/treino/sessao-aberta";
 import { comVolumeRecalculado } from "@/lib/engine/volume";
 import { recomecarTreinoHoje } from "@/lib/treino/recomecar";
+import { aplicarReposicoes, planejarReposicoes, semReposicao } from "@/lib/treino/reposicao";
 import { trocarTreinoHoje } from "@/lib/plan/trocar-hoje";
 import { estimateDurationMin, gerarPlanoFromPerfil } from "@/lib/plan/gerar-plano";
 import {
@@ -664,7 +665,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         : s.registros;
 
       // Séries partem sempre da base do plano: o ajuste do treino anterior não acumula.
-      const basePresc = limparPulos(voltarParaBase(sess.prescricoes)).map((p) => {
+      const basePresc = semReposicao(limparPulos(voltarParaBase(sess.prescricoes))).map((p) => {
         const est = s.estados.find((e) => e.exercicio_id === p.exercicio_id);
         if (!est) return p;
         return aplicarEstadoNaPrescricao(p, est);
@@ -710,7 +711,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
             duracao: (ps) => estimateDurationMin(ps, s.exercicios),
           }).prescricoes
         : deload.prescricoes;
-      const prescricoes = marcarAjusteDoDia(basePresc, doDia);
+      // Exercícios que ficaram de fora de um treino anterior do mesmo músculo entram hoje (só hoje).
+      const repos = aplicarReposicoes({
+        prescricoes: doDia,
+        reposicoes: sess.reposicoes_pendentes,
+        exercicios: s.exercicios,
+        estados: s.estados,
+        sessaoId: sid,
+        hoje: hojeIso,
+      });
+      const prescricoes = marcarAjusteDoDia(basePresc, repos.prescricoes);
 
       // Alertas de R5/R6/AGUA do dia (R9 já pode ter vindo do check-in)
       const alertas = [...s.alertas];
@@ -752,6 +762,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
             ? {
                 ...x,
                 prescricoes,
+                // O que estava previsto ao começar: ao encerrar, o que ficou sem série vai pro próximo treino.
+                plano_do_dia: ativos(prescricoes).map((p) => p.exercicio_id),
+                reposicoes_pendentes: undefined,
+                reposicoes_aplicadas: repos.usadas.length ? repos.usadas : undefined,
+                reposicoes_geradas: undefined,
                 status: "em_andamento" as const,
                 data: hojeIso,
                 iniciada_em: new Date().toISOString(),
@@ -998,9 +1013,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const finishSession = useCallback((): DecisaoProgressao[] => {
     let decisoes: DecisaoProgressao[] = [];
     setState((s) => {
+      const sid = s.active_sessao_id;
       const r = concluirSessao(s, { gravarSnapshot: true });
       decisoes = r.decisoes;
-      return r.state;
+      if (!sid) return r.state;
+      // Exercício previsto que ficou sem série vai pro próximo treino do mesmo músculo (só naquele dia).
+      const rep = planejarReposicoes(r.state, sid, hojeIsoSaoPaulo());
+      return {
+        ...rep.state,
+        sessoes: rep.state.sessoes.map((x) =>
+          x.id === sid
+            ? {
+                ...x,
+                // Reposição feita hoje não vira base do treino (ele se repete toda semana).
+                prescricoes: semReposicao(x.prescricoes),
+                reposicoes_geradas: rep.geradas.length ? rep.geradas : undefined,
+              }
+            : x,
+        ),
+      };
     });
     return decisoes;
   }, []);

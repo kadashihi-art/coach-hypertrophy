@@ -150,8 +150,26 @@ export const PrescricaoSchema = z.object({
   ajuste_series_dia: z.number().int().optional(),
   /** Pulado só hoje pelo modo de tempo curto (src/lib/inteligencia/tempo-curto.ts). Some no próximo início do treino. */
   pulado_hoje: z.boolean().optional(),
+  /**
+   * Exercício que ficou de fora de outro treino e entrou só neste dia (reposição,
+   * src/lib/treino/reposicao.ts). Não é base do plano: sai ao concluir e no próximo início.
+   */
+  reposicao: z.object({ de_sessao_id: z.string(), de_nome: z.string(), de_data: z.string() }).optional(),
 });
 export type Prescricao = z.infer<typeof PrescricaoSchema>;
+
+/** Exercício não feito num treino, esperando o próximo treino do mesmo músculo. */
+export const ReposicaoSchema = z.object({
+  exercicio_id: z.string(),
+  series: z.number().int().positive(),
+  de_sessao_id: z.string(),
+  de_nome: z.string(),
+  /** Dia do treino em que ficou de fora (YYYY-MM-DD, São Paulo). Expira em 7 dias. */
+  de_data: z.string(),
+  /** Prescrição original (padrão, faixa, RIR, descanso) para montar a reposição. */
+  origem: PrescricaoSchema,
+});
+export type Reposicao = z.infer<typeof ReposicaoSchema>;
 
 export const VolumePorGrupoSchema = z.object({
   grupo: GrupoMuscularSchema,
@@ -500,5 +518,15 @@ export const SessaoSchema = SessaoBaseSchema.extend({
   ancoras_sessao: z.array(AncoraSessaoSchema).optional(),
   leitura_dia: LeituraDiaSchema.optional(),
   snapshot_conclusao: SnapshotConclusaoSchema.optional(),
+  /** Exercícios previstos quando o treino começou (para saber o que ficou de fora e o que entrou no lugar). */
+  plano_do_dia: z.array(z.string()).optional(),
+  /** Exercícios de outros treinos esperando este (entram no próximo início). */
+  reposicoes_pendentes: z.array(ReposicaoSchema).optional(),
+  /** Reposições que entraram no início deste treino (voltam a pendentes se ele for recomeçado). */
+  reposicoes_aplicadas: z.array(ReposicaoSchema).optional(),
+  /** Ao concluir: exercícios não feitos e para qual treino foram. Só para mostrar no fim do treino. */
+  reposicoes_geradas: z
+    .array(z.object({ exercicio_id: z.string(), series: z.number().int().positive(), destino_id: z.string(), destino_nome: z.string() }))
+    .optional(),
 });
 export type Sessao = z.infer<typeof SessaoSchema>;
