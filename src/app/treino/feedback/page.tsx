@@ -1,7 +1,7 @@
 "use client";
 
 import { ehSeriePreparatoria } from "@/lib/domain/enums";
-import { alertaVolumeValido } from "@/lib/engine/alertas-volume";
+import { alertaVolumeAindaVale, alertaVolumeValido } from "@/lib/engine/alertas-volume";
 import { inicioDeUso } from "@/lib/inicio";
 import { semCodigoRegra } from "@/lib/llm/tom";
 import { labelGrupo } from "@/lib/labels";
@@ -205,7 +205,8 @@ export default function FeedbackPage() {
             lastSess &&
             a.origem_sessao_id === lastSess.id &&
             (a.motivo.includes("[R10:") || a.motivo.includes("[R11:")) &&
-            alertaVolumeValido(a.motivo, inicioDeUso(state)),
+            alertaVolumeValido(a.motivo, inicioDeUso(state)) &&
+            alertaVolumeAindaVale(a.motivo, state.volumes_semanais),
         );
         if (volAlerts.length === 0) return null;
         const r10 = volAlerts.filter((a) => a.motivo.includes("[R10:")).length;

@@ -3,7 +3,10 @@
  *
  * - Treino aberto hoje sem nenhuma série feita (tocou em Começar e voltou) é fechado e volta pra
  *   fila; antes ele tinha prioridade e a troca não aparecia no Hoje nem no calendário.
- * - Treino aberto com série registrada não é trocado (as séries ficariam sem dono).
+ * - Treino aberto com série registrada não é trocado (as séries ficariam sem dono), a não ser
+ *   que o usuário confirme apagar as séries (`descartar`): aí ele é recomeçado (séries de hoje
+ *   apagadas, progressão desfeita se já estava concluído) e volta pra fila. Vale também para o
+ *   treino já concluído hoje que o usuário quer trocar.
  * - O escolhido fica fixo hoje no calendário; o que estava hoje volta pra fila.
  * - Escolhido que já está como feito (inclusive hoje):
  *   - com série registrada: a execução fica guardada no dia dela e o treino repete hoje;
@@ -13,6 +16,7 @@ import type { AppState } from "@/lib/domain";
 import { marcarDia } from "./calendario";
 import { agendaEfetiva } from "./pendente";
 import { arquivarConclusao } from "./repetir";
+import { recomecarTreinoHoje } from "@/lib/treino/recomecar";
 
 export type ResultadoTrocaHoje =
   | {
@@ -23,10 +27,27 @@ export type ResultadoTrocaHoje =
       desmarcados: string[];
       /** Treinos feitos de verdade hoje (com séries): o calendário continua mostrando. */
       feitosHoje: string[];
+      /** Séries apagadas dos treinos em `descartar`. */
+      seriesApagadas: number;
     }
-  | { ok: false; motivo: "com_series" | "invalido" };
+  | { ok: false; motivo: "com_series" | "invalido" | "treino_depois" };
 
-export function trocarTreinoHoje(state: AppState, paraId: string, hoje: string): ResultadoTrocaHoje {
+export function trocarTreinoHoje(
+  original: AppState,
+  paraId: string,
+  hoje: string,
+  opts: { descartar?: string[] } = {},
+): ResultadoTrocaHoje {
+  if ((opts.descartar ?? []).includes(paraId)) return { ok: false, motivo: "invalido" };
+  // Treinos de hoje que o usuário confirmou recomeçar (séries apagadas) antes de trocar.
+  let state = original;
+  let seriesApagadas = 0;
+  for (const id of opts.descartar ?? []) {
+    const r = recomecarTreinoHoje(state, id, hoje);
+    if (!r.ok) return { ok: false, motivo: r.motivo === "treino_depois" ? "treino_depois" : "invalido" };
+    state = r.state;
+    seriesApagadas += r.seriesApagadas;
+  }
   const para = state.sessoes.find((s) => s.id === paraId);
   if (!para || para.status === "em_andamento") return { ok: false, motivo: "invalido" };
 
@@ -100,5 +121,5 @@ export function trocarTreinoHoje(state: AppState, paraId: string, hoje: string):
   const feitosHoje = r.sessoes
     .filter((x) => x.id !== paraId && (x.status === "concluida" || x.status === "parcial") && x.data === hoje && comSerieHoje.has(x.id))
     .map((x) => x.id);
-  return { ok: true, state: r, saiu: saiu ?? doDiaSaiu, desmarcados, feitosHoje };
+  return { ok: true, state: r, saiu: saiu ?? doDiaSaiu, desmarcados, feitosHoje, seriesApagadas };
 }
