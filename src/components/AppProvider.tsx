@@ -82,7 +82,7 @@ import {
   type Rascunho,
 } from "@/lib/plan/editar-treino";
 import { avaliarCheckinDeload } from "@/lib/engine/checkin-deload";
-import { mesocicloEfetivo } from "@/lib/plan/mesociclo";
+import { ehSemanaDeload, mesocicloEfetivo } from "@/lib/plan/mesociclo";
 import { aplicarRampaVolume, marcarAjusteDoDia, voltarParaBase } from "@/lib/engine/rampa-volume";
 import { aplicarVolumeAutorregulado } from "@/lib/inteligencia/volume-autorregulado";
 import type { LeituraDoDia } from "@/lib/inteligencia/leitura-dia";
@@ -711,14 +711,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
             duracao: (ps) => estimateDurationMin(ps, s.exercicios),
           }).prescricoes
         : deload.prescricoes;
-      // Exercícios que ficaram de fora de um treino anterior do mesmo músculo entram hoje (só hoje).
+      // Volume que faltou num treino anterior entra hoje nos exercícios do mesmo músculo (só hoje).
       const repos = aplicarReposicoes({
         prescricoes: doDia,
         reposicoes: sess.reposicoes_pendentes,
         exercicios: s.exercicios,
-        estados: s.estados,
-        sessaoId: sid,
         hoje: hojeIso,
+        deload: ehSemanaDeload(mesoHoje),
       });
       const prescricoes = marcarAjusteDoDia(basePresc, repos.prescricoes);
 
@@ -763,7 +762,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 ...x,
                 prescricoes,
                 // O que estava previsto ao começar: ao encerrar, o que ficou sem série vai pro próximo treino.
-                plano_do_dia: ativos(prescricoes).map((p) => p.exercicio_id),
+                plano_do_dia: ativos(prescricoes).map((p) => ({ exercicio_id: p.exercicio_id, series: p.series - (p.series_reposicao ?? 0) })),
                 reposicoes_pendentes: undefined,
                 reposicoes_aplicadas: repos.usadas.length ? repos.usadas : undefined,
                 reposicoes_geradas: undefined,

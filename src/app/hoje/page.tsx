@@ -293,16 +293,15 @@ export default function HojePage() {
           : temAgenda && hoje && !sessHoje
             ? "descanso"
             : "novo";
-  // Reposição: exercício que ficou de fora de um treino anterior do mesmo músculo entra hoje (prévia do início).
+  // Reposição: volume que faltou num treino anterior entra hoje nos exercícios do mesmo músculo (prévia do início).
   const reposHoje =
     estadoHero === "novo" && sess && hoje && sess.reposicoes_pendentes?.length
       ? aplicarReposicoes({
           prescricoes: tempoPreview?.prescricoes ?? deloadPreview?.prescricoes ?? semReposicao(sess.prescricoes),
           reposicoes: sess.reposicoes_pendentes,
           exercicios: state.exercicios,
-          estados: state.estados,
-          sessaoId: sess.id,
           hoje,
+          deload: ehSemanaDeload(meso),
         })
       : null;
   // Duração de hoje com a reposição (o exercício reposto também leva tempo).
@@ -361,8 +360,8 @@ export default function HojePage() {
     mensagens.push({
       id: "reposicao",
       tom: "info",
-      titulo: "Exercício reposto hoje",
-      texto: `Entra hoje: ${textoReposicoes(reposHoje.aplicadas, state.exercicios)}. A carga é a mesma da última vez.`,
+      titulo: "Repondo o que faltou",
+      texto: `Hoje entram as ${textoReposicoes(reposHoje.aplicadas, state.exercicios)}. Só hoje, e a carga não muda.`,
     });
   }
   if (!parqBloqueado && deloadResumo) {
@@ -619,7 +618,6 @@ export default function HojePage() {
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="min-w-0 truncate font-medium">
                         {ex?.nome ?? "Exercício"}
-                        {p.reposicao ? <span className="text-xs font-normal text-accent"> · reposição</span> : null}
                       </span>
                       <span className="load-num shrink-0 text-bone-200">
                         {p.series}×{p.faixa_reps[0]}–{p.faixa_reps[1]}

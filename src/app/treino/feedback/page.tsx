@@ -173,20 +173,27 @@ export default function FeedbackPage() {
       </section>
 
       {lastSess?.reposicoes_geradas?.length ? (
-        <section data-testid="reposicoes" aria-label="Exercícios que ficaram de fora">
+        <section data-testid="reposicoes" aria-label="Volume que faltou">
           <Card className="mb-4">
-            <p className="mb-2 text-sm font-semibold">Ficou de fora hoje</p>
-            <ul className="space-y-1 text-sm">
+            <p className="mb-2 text-sm font-semibold">Ficou faltando hoje</p>
+            <ul className="space-y-2 text-sm">
               {lastSess.reposicoes_geradas.map((r) => (
-                <li key={r.exercicio_id}>
-                  <span className="font-medium">{nomeEx(r.exercicio_id)?.nome ?? "Exercício"}</span>
-                  <span className="text-muted">
-                    {" "}→ entra no {r.destino_nome} ({r.series === 1 ? "1 série" : `${r.series} séries`})
+                <li key={r.grupo}>
+                  <span className="font-medium">
+                    {labelGrupo(r.grupo)}: {r.faltou === 1 ? "1 série" : `${r.faltou} séries`}
+                  </span>
+                  {r.nao_feitos.length ? (
+                    <span className="text-muted"> ({r.nao_feitos.map((id) => nomeEx(id)?.nome ?? id).join(", ")} sem série)</span>
+                  ) : null}
+                  <span className="block text-xs text-muted">
+                    Vai para {r.destinos.map((d) => `${d.nome} (+${d.series})`).join(" e ")}
                   </span>
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-xs text-muted">A carga dele não muda por ter ficado de fora. A reposição vale só para aquele treino.</p>
+            <p className="mt-2 text-xs text-muted">
+              Contei o volume por músculo: o que você fez no lugar, do mesmo músculo, já desconta. As séries entram nos exercícios desse músculo do próximo treino, só naquele dia, e a carga não muda.
+            </p>
           </Card>
         </section>
       ) : null}
