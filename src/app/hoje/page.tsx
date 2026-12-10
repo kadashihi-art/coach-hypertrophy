@@ -1,6 +1,6 @@
 "use client";
 
-import { alertaVolumeValido } from "@/lib/engine/alertas-volume";
+import { alertaVolumeAindaVale, alertaVolumeValido } from "@/lib/engine/alertas-volume";
 import { inicioDeUso } from "@/lib/inicio";
 import { semCodigoRegra } from "@/lib/llm/tom";
 import { apresentarAlerta } from "@/lib/alertas/apresentar";
@@ -69,11 +69,13 @@ const COR_STATUS: Record<StatusFaixa, string> = {
 };
 
 export default function HojePage() {
-  const { state, ready, startSession, trocarTreinoDeHoje, syncErro } = useApp();
+  const { state, ready, startSession, trocarTreinoDeHoje, recomecarTreino, syncErro } = useApp();
   // Trocar o treino de hoje (ex.: o calendário diz Upper, mas hoje você vai fazer Lower).
   const [trocarAberto, setTrocarAberto] = useState(false);
   // Treino marcado na lista; só muda depois de "Confirmar mudança".
   const [escolhaHoje, setEscolhaHoje] = useState<string | null>(null);
+  // Recomeçar o treino de hoje: pede confirmação antes de apagar as séries.
+  const [recomecarAberto, setRecomecarAberto] = useState(false);
   const { alternado } = useModoCarga();
   const sonoAgua = useSonoAgua(7);
   const router = useRouter();
@@ -133,7 +135,10 @@ export default function HojePage() {
       })
     : "";
   const inicioUso = inicioDeUso(state);
-  const alertasVisiveis = state.alertas.filter((a) => alertaVolumeValido(a.motivo, inicioUso));
+  // Alerta de volume só aparece se ainda bate com o volume real (séries registradas).
+  const alertasVisiveis = state.alertas.filter(
+    (a) => alertaVolumeValido(a.motivo, inicioUso) && alertaVolumeAindaVale(a.motivo, state.volumes_semanais),
+  );
   const alerta =
     alertasVisiveis.find((a) => !a.resolvido) ??
     alertasVisiveis.find((a) => a.nivel !== "N0") ??
@@ -366,21 +371,43 @@ export default function HojePage() {
           ? "Dia de descanso"
           : "Bora treinar";
 
+  // Treino de hoje com séries: o em andamento, ou o concluído hoje (o mais recente).
+  // É o que dá pra recomeçar do zero ou trocar apagando as séries (sempre com confirmação).
+  const treinoHoje = !hoje
+    ? null
+    : emAndamento && sess
+      ? sess
+      : (state.sessoes
+          .filter((x) => !x.id.includes("#") && (x.status === "concluida" || x.status === "parcial") && x.data === hoje && state.registros.some((r) => r.sessao_id === x.id))
+          .sort((a, b) => (b.finalizada_em ?? "").localeCompare(a.finalizada_em ?? ""))[0] ?? null);
+  const seriesHoje = treinoHoje ? state.registros.filter((r) => r.sessao_id === treinoHoje.id).length : 0;
+  const concluidoHoje = !!treinoHoje && (treinoHoje.status === "concluida" || treinoHoje.status === "parcial");
+  // Trocar com séries feitas: as séries do treino de hoje saem (o usuário confirma na prévia).
+  const descartarHoje = treinoHoje && seriesHoje > 0 ? treinoHoje.id : null;
+
   // Opções pra trocar o treino de hoje: qualquer treino do plano (um já feito vira "repetir").
-  // Treino aberto sem nenhuma série (tocou em Começar e voltou) também pode ser trocado.
+  // Treino aberto (com ou sem série) e treino já feito hoje também podem ser trocados.
   const podeTrocarHoje =
     !!sess && !parqBloqueado && !plano?.bloqueado &&
-    (estadoHero === "novo" || estadoHero === "descanso" || (estadoHero === "andamento" && feitas === 0));
+    (estadoHero === "novo" || estadoHero === "descanso" || estadoHero === "andamento" ||
+      ((estadoHero === "feito" || estadoHero === "proximo") && !!descartarHoje));
   const opcoesHoje = podeTrocarHoje
     ? // Só treinos da fase atual do plano: são os que o Hoje e o calendário mostram.
-      ciclo.filter((o) => !o.id.includes("#") && o.status !== "em_andamento" && (estadoHero === "descanso" || o.id !== sess?.id))
+      ciclo.filter(
+        (o) =>
+          !o.id.includes("#") &&
+          o.status !== "em_andamento" &&
+          o.id !== descartarHoje &&
+          (estadoHero === "descanso" || estadoHero === "proximo" || o.id !== sess?.id),
+      )
     : [];
+  const nomeTrocado = descartarHoje ? treinoHoje?.nome : sess?.nome;
   const ddmmHoje = (iso: string | null | undefined) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : "");
   function trocarHojePara(id: string) {
     const nome = state.sessoes.find((x) => x.id === id)?.nome ?? "Treino";
     let r: ReturnType<typeof trocarTreinoDeHoje>;
     try {
-      r = trocarTreinoDeHoje(id);
+      r = trocarTreinoDeHoje(id, descartarHoje ? { descartar: [descartarHoje] } : undefined);
     } catch (e) {
       setAvisoEdicao(`Não consegui trocar o treino (${e instanceof Error ? e.message : "erro"}). Me manda um print disso.`);
       return;
@@ -391,7 +418,9 @@ export default function HojePage() {
       setAvisoEdicao(
         r.motivo === "com_series"
           ? "Esse treino já tem série registrada hoje. Finalize ele antes de trocar."
-          : "Não consegui colocar esse treino hoje. Me manda um print disso.",
+          : r.motivo === "treino_depois"
+            ? "Depois desse treino você concluiu outro com os mesmos exercícios, então não dá pra apagar ele daqui. Use Corrigir registro no calendário."
+            : "Não consegui colocar esse treino hoje. Me manda um print disso.",
       );
       return;
     }
@@ -402,13 +431,41 @@ export default function HojePage() {
     const desm = (r.desmarcados ?? []).map(nomeDe);
     // Nome do treino feito (a execução guardada tem id "<treino>#feito-<data>").
     const feitos = (r.feitosHoje ?? []).map((sid) => nomeDe(sid.split("#")[0]!));
+    const apagadas = r.seriesApagadas ?? 0;
     setAvisoEdicao(
       `Pronto, hoje é ${nome} (no Hoje e no calendário).` +
+        (apagadas ? ` Apaguei ${apagadas === 1 ? "1 série" : `${apagadas} séries`} de ${nomeTrocado}.` : "") +
         (saiu ? ` ${saiu} voltou pra fila e entra no próximo dia de treino.` : "") +
         (desm.length ? ` ${desm.join(" e ")} ${desm.length > 1 ? "estavam marcados" : "estava marcado"} como feito hoje sem nenhuma série e ${desm.length > 1 ? "voltaram" : "voltou"} pra fila.` : "") +
         (feitos.length
           ? ` Hoje você já tem ${feitos.join(" e ")} feito com séries: no calendário o dia aparece como feito, e ${nome} fica como o treino a fazer aqui no Hoje. Se ${feitos.length > 1 ? "eles não foram" : "ele não foi"} hoje, corrija no calendário.`
           : ""),
+    );
+  }
+
+  function recomecar() {
+    if (!treinoHoje) return;
+    const nome = treinoHoje.nome;
+    let r: ReturnType<typeof recomecarTreino>;
+    try {
+      r = recomecarTreino(treinoHoje.id);
+    } catch (e) {
+      setAvisoEdicao(`Não consegui recomeçar o treino (${e instanceof Error ? e.message : "erro"}). Me manda um print disso.`);
+      return;
+    }
+    setRecomecarAberto(false);
+    if (!r.ok) {
+      setAvisoEdicao(
+        r.motivo === "treino_depois"
+          ? "Depois desse treino você concluiu outro com os mesmos exercícios, então não dá pra recomeçar ele. Use Corrigir registro no calendário."
+          : "Não consegui recomeçar esse treino. Me manda um print disso.",
+      );
+      return;
+    }
+    setPicked(null);
+    const n = r.seriesApagadas ?? 0;
+    setAvisoEdicao(
+      `Pronto, ${nome} voltou pro começo${n ? ` (${n === 1 ? "1 série apagada" : `${n} séries apagadas`})` : ""}. Toque em Começar quando for treinar.`,
     );
   }
 
@@ -621,7 +678,7 @@ export default function HojePage() {
               trocarAberto ? (
                 <div className="mt-2 rounded-2xl border border-border p-3" data-testid="trocar-treino-hoje">
                   <p className="mb-2 text-sm font-semibold">
-                    {estadoHero === "descanso" ? "Qual treino você vai fazer hoje?" : `Trocar ${sess?.nome} por:`}
+                    {estadoHero === "descanso" ? "Qual treino você vai fazer hoje?" : `Trocar ${nomeTrocado} por:`}
                   </p>
                   <div className="flex flex-col gap-2" role="radiogroup" aria-label="Treino de hoje">
                     {opcoesHoje.map((o) => {
@@ -669,7 +726,15 @@ export default function HojePage() {
                   {escolhaHoje ? (
                     <p className="mt-3 text-xs text-muted" data-testid="previa-troca-hoje">
                       Hoje passa a ser <span className="font-semibold text-bone-50">{opcoesHoje.find((o) => o.id === escolhaHoje)?.nome}</span>
-                      {estadoHero !== "descanso" && sess ? `. ${sess.nome} volta pra fila e entra no próximo dia de treino` : ""}. Nenhuma série é apagada.
+                      {estadoHero !== "descanso" && nomeTrocado ? `. ${nomeTrocado} volta pra fila e entra no próximo dia de treino` : ""}.
+                      {descartarHoje ? (
+                        <span className="mt-1 block text-warn" data-testid="aviso-apagar-series">
+                          {seriesHoje === 1 ? "A série" : `As ${seriesHoje} séries`} de {nomeTrocado} feitas hoje {seriesHoje === 1 ? "será apagada" : "serão apagadas"}
+                          {concluidoHoje ? " e a carga dos exercícios volta ao que era antes dele" : ""}.
+                        </span>
+                      ) : (
+                        " Nenhuma série é apagada."
+                      )}
                     </p>
                   ) : (
                     <p className="mt-3 text-xs text-faint">Escolha um treino e confirme.</p>
@@ -707,12 +772,40 @@ export default function HojePage() {
                   <button
                     type="button"
                     data-testid="hoje-trocar-treino"
-                    onClick={() => { setTrocarAberto(true); setEscolhaHoje(null); setAvisoEdicao(null); }}
+                    onClick={() => { setTrocarAberto(true); setRecomecarAberto(false); setEscolhaHoje(null); setAvisoEdicao(null); }}
                     className="motion-press min-h-11 rounded-2xl border border-border px-2 text-sm font-semibold text-bone-50"
                   >
                     {estadoHero === "descanso" ? "Treinar hoje mesmo assim" : "Trocar treino"}
                   </button>
                 </div>
+              )
+            ) : null}
+            {descartarHoje && treinoHoje && !trocarAberto ? (
+              recomecarAberto ? (
+                <div className="mt-2 rounded-2xl border border-warn/40 p-3" data-testid="recomecar-treino">
+                  <p className="text-sm font-semibold">Recomeçar {treinoHoje.nome} do zero?</p>
+                  <p className="mt-1 text-xs text-muted">
+                    {seriesHoje === 1 ? "A série" : `As ${seriesHoje} séries`} de hoje desse treino {seriesHoje === 1 ? "será apagada" : "serão apagadas"}
+                    {concluidoHoje ? " e a carga dos exercícios volta ao que era antes dele" : ""}. Isso não dá pra desfazer.
+                  </p>
+                  <div className="mt-3 flex gap-2">
+                    <Button className="min-h-11 flex-1 text-sm" data-testid="confirmar-recomecar" onClick={recomecar}>
+                      Apagar e recomeçar
+                    </Button>
+                    <Button variant="ghost" className="min-h-11 flex-1 text-sm" onClick={() => setRecomecarAberto(false)}>
+                      Cancelar
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  data-testid="hoje-recomecar-treino"
+                  onClick={() => { setRecomecarAberto(true); setAvisoEdicao(null); }}
+                  className="motion-press mt-2 min-h-11 w-full rounded-2xl border border-border text-sm font-semibold text-bone-50"
+                >
+                  Recomeçar treino
+                </button>
               )
             ) : null}
             {/* Corrigir um registro antigo do mesmo treino não faz sentido antes de começar: só depois de feito. */}

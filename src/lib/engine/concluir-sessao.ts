@@ -16,10 +16,10 @@ import {
   decidirProgressao,
 } from "@/lib/engine/progression";
 import {
-  acumularVolumeSemanal,
   isoWeekDe,
   isoWeekDoDia,
   mergeVolumeSessao,
+  volumeSemanalDosRegistros,
   volumeSessaoPorGrupo,
 } from "@/lib/engine/volume";
 import {
@@ -59,6 +59,8 @@ export function concluirSessao(
         ? isoWeekDoDia(sess.data)
         : isoWeekDe(new Date(agoraIso));
 
+      // Volume das semanas antes deste treino, recalculado das séries (o acumulado salvo podia contar em dobro).
+      const volumesAntes = volumeSemanalDosRegistros(s.registros, s.sessoes, s.exercicios);
       for (const presc of sess.prescricoes) {
         const series = seriesDaPrescricao(seriesSessao, sess.prescricoes, presc);
         if (series.length === 0) continue;
@@ -87,7 +89,7 @@ export function concluirSessao(
             ultima_sessao_em: null,
             atualizado_em: new Date().toISOString(),
           };
-        const vols = s.volumes_semanais
+        const vols = volumesAntes
           .filter((v) => v.grupo === (ex?.grupo_primario ?? "peito"))
           .sort((a, b) => b.semana_iso.localeCompare(a.semana_iso));
         const d = {
@@ -134,12 +136,12 @@ export function concluirSessao(
         planejado: v.planejado > 0 ? v.planejado : v.realizado,
       }));
 
-      const volumes_semanais = acumularVolumeSemanal(
-        s.volumes_semanais,
-        seriesSessao,
-        s.exercicios,
-        semanaVolume,
-      );
+      // Volume recalculado das séries registradas (treinos feitos + este), não somado ao acumulado:
+      // assim um treino recomeçado ou trocado no dia não conta duas vezes.
+      const volumes_semanais = volumeSemanalDosRegistros(s.registros, s.sessoes, s.exercicios, {
+        incluir: [sid],
+        semanaDe: { [sid]: semanaVolume },
+      });
       const snapshot: SnapshotConclusao = {
         versao: 1,
         estados_antes: estadosAntes,

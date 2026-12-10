@@ -41,6 +41,8 @@ import { useSession } from "next-auth/react";
 import { aplicarEstadoNaPrescricao } from "@/lib/engine/progression";
 import { hojeIsoSaoPaulo, proximaSessao, sessoesDoPlano } from "@/lib/plan/proxima-sessao";
 import { corrigirDataDoTreinoNoturno, liberarParaHoje, treinoAbertoAntigo } from "@/lib/treino/sessao-aberta";
+import { comVolumeRecalculado } from "@/lib/engine/volume";
+import { recomecarTreinoHoje } from "@/lib/treino/recomecar";
 import { trocarTreinoHoje } from "@/lib/plan/trocar-hoje";
 import { estimateDurationMin, gerarPlanoFromPerfil } from "@/lib/plan/gerar-plano";
 import {
@@ -139,7 +141,13 @@ type Ctx = {
   /** Último erro ao salvar no servidor (null = salvo). As mudanças continuam neste aparelho. */
   syncErro: string | null;
   /** Trocar o treino de hoje (só após "Confirmar mudança"). Fecha treino aberto sem série. */
-  trocarTreinoDeHoje: (paraId: string) => { ok: boolean; motivo?: "com_series" | "invalido"; saiu?: string | null; desmarcados?: string[]; feitosHoje?: string[] };
+  /** `descartar`: treinos de hoje cujas séries o usuário confirmou apagar antes de trocar. */
+  trocarTreinoDeHoje: (
+    paraId: string,
+    opts?: { descartar?: string[] },
+  ) => { ok: boolean; motivo?: "com_series" | "invalido" | "treino_depois"; saiu?: string | null; desmarcados?: string[]; feitosHoje?: string[]; seriesApagadas?: number };
+  /** Recomeçar o treino de hoje do zero (apaga as séries de hoje dele; só após confirmar). */
+  recomecarTreino: (sessaoId: string) => { ok: boolean; motivo?: "invalido" | "outro_dia" | "treino_depois"; seriesApagadas?: number };
   markCalendario: (
     sessaoId: string | null,
     action: AcaoDia,
@@ -186,7 +194,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
 
     async function hydrate() {
-      const local = corrigirDataDoTreinoNoturno(loadState());
+      const local = comVolumeRecalculado(corrigirDataDoTreinoNoturno(loadState()));
       if (!authenticated || !userId) {
         if (!cancelled) {
           setState(local);
@@ -242,7 +250,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           isSeedLike(local) ||
           !localSynced ||
           (pendente ? body.updated_at > localSynced : body.updated_at >= localSynced);
-        const next = preferServer ? corrigirDataDoTreinoNoturno(body.state) : local;
+        const next = preferServer ? comVolumeRecalculado(corrigirDataDoTreinoNoturno(body.state)) : local;
         // Veio do servidor: não reenvia a mesma coisa ao abrir o app.
         if (preferServer) ultimoSalvo.current = JSON.stringify(body.state);
         saveState(next);
@@ -1148,11 +1156,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const trocarTreinoDeHoje = useCallback((paraId: string) => {
-    const r = trocarTreinoHoje(state, paraId, hojeIsoSaoPaulo());
+  const trocarTreinoDeHoje = useCallback((paraId: string, opts?: { descartar?: string[] }) => {
+    const r = trocarTreinoHoje(state, paraId, hojeIsoSaoPaulo(), opts);
     if (!r.ok) return { ok: false, motivo: r.motivo };
     setState(r.state);
-    return { ok: true, saiu: r.saiu, desmarcados: r.desmarcados, feitosHoje: r.feitosHoje };
+    return { ok: true, saiu: r.saiu, desmarcados: r.desmarcados, feitosHoje: r.feitosHoje, seriesApagadas: r.seriesApagadas };
+  }, [state]);
+
+  const recomecarTreino = useCallback((sessaoId: string) => {
+    const r = recomecarTreinoHoje(state, sessaoId, hojeIsoSaoPaulo());
+    if (!r.ok) return { ok: false, motivo: r.motivo };
+    setState(r.state);
+    return { ok: true, seriesApagadas: r.seriesApagadas };
   }, [state]);
 
   const markCalendario = useCallback(
@@ -1246,7 +1261,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const importarDados = useCallback((novo: AppState) => {
     // Vira a versão deste aparelho; o envio ao servidor sai como qualquer mudança.
-    setState(corrigirDataDoTreinoNoturno(novo));
+    setState(comVolumeRecalculado(corrigirDataDoTreinoNoturno(novo)));
   }, []);
 
   const value = useMemo(
@@ -1275,6 +1290,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setDataInicio,
       markCalendario,
       trocarTreinoDeHoje,
+      recomecarTreino,
       syncErro,
       limparDiaCalendario,
       desfazerLimpezaDia,
@@ -1314,6 +1330,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setDataInicio,
       markCalendario,
       trocarTreinoDeHoje,
+      recomecarTreino,
       syncErro,
       limparDiaCalendario,
       desfazerLimpezaDia,

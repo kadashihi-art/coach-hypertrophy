@@ -10,7 +10,7 @@ import type {
   VolumeSemanal,
 } from "@/lib/domain";
 import { faixaVolume } from "@/lib/domain";
-import { currentIsoWeek } from "@/lib/engine/volume";
+import { currentIsoWeek, isoWeekDoDia } from "@/lib/engine/volume";
 import { labelGrupo } from "@/lib/labels";
 import { semanaAntesDoInicio, semanaCheia } from "@/lib/inicio";
 
@@ -44,17 +44,16 @@ export type AvaliarAlertasVolumeInput = {
   inicio?: string | null;
 };
 
-/** Semana ISO anterior no mesmo formato YYYY-Www. */
+/** Semana ISO anterior no mesmo formato YYYY-Www (anos com 53 semanas, como 2026, inclusos). */
 export function previousIsoWeek(semanaIso: string): string {
   const m = /^(\d{4})-W(\d{2})$/.exec(semanaIso);
   if (!m) return semanaIso;
   const year = Number(m[1]);
   const week = Number(m[2]);
-  if (week > 1) {
-    return `${year}-W${String(week - 1).padStart(2, "0")}`;
-  }
-  // Última semana do ano anterior ≈ W52 (ISO pode ser 52 ou 53)
-  return `${year - 1}-W52`;
+  // Segunda-feira da semana: a semana 1 é a que contém 4 de janeiro.
+  const jan4 = new Date(Date.UTC(year, 0, 4));
+  const seg = Date.UTC(year, 0, 4 - ((jan4.getUTCDay() || 7) - 1) + (week - 1) * 7);
+  return isoWeekDoDia(new Date(seg - 7 * 86400_000).toISOString().slice(0, 10));
 }
 
 function volFor(
@@ -268,4 +267,24 @@ export function alertaVolumeValido(motivo: string, inicio: string | null): boole
   if (hit[1] === "R11") return !semanaAntesDoInicio(semana, inicio);
   const prev = previousIsoWeek(semana);
   return semanaCheia(previousIsoWeek(prev), inicio) && semanaCheia(prev, inicio);
+}
+
+/**
+ * O alerta de volume ainda bate com o volume real (recalculado das séries)? Só filtra a exibição.
+ * Ex.: o treino que passou do limite foi recomeçado ou trocado; as séries saíram e o alerta some.
+ * Alertas que não são de volume: sempre valem.
+ */
+export function alertaVolumeAindaVale(motivo: string, volumes: VolumeSemanal[]): boolean {
+  const hit = /\[(R10|R11):([a-z_]+):(\d{4}-W\d{2})\]/.exec(motivo);
+  if (!hit) return true;
+  const grupo = hit[2] as GrupoMuscular;
+  const semana = hit[3]!;
+  const { min, max } = faixaVolume(grupo);
+  if (hit[1] === "R11") {
+    const cur = volFor(volumes, semana, grupo);
+    return cur !== null && cur > max;
+  }
+  const fech = volFor(volumes, previousIsoWeek(semana), grupo);
+  const ant = volFor(volumes, previousIsoWeek(previousIsoWeek(semana)), grupo);
+  return fech !== null && ant !== null && fech < min && ant < min;
 }

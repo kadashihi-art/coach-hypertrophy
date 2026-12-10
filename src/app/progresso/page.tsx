@@ -29,7 +29,7 @@ import { useClientValue } from "@/lib/use-client-value";
 import { faixaVolume, VOLUME_MAX, VOLUME_MIN } from "@/lib/domain";
 import { currentIsoWeek } from "@/lib/engine/volume";
 import { seriesEfetivasSemana } from "@/lib/engine/proximidade-falha";
-import { alertaVolumeValido } from "@/lib/engine/alertas-volume";
+import { alertaVolumeAindaVale, alertaVolumeValido } from "@/lib/engine/alertas-volume";
 import { desdeInicio, inicioDeUso, semanaAntesDoInicio } from "@/lib/inicio";
 import { textoCarga } from "@/lib/catalog/tipo-carga";
 import { useModoCarga } from "@/lib/use-modo-carga";
@@ -80,7 +80,8 @@ export default function ProgressoPage() {
       (a) =>
         !a.resolvido &&
         (a.motivo.includes("[R10:") || a.motivo.includes("[R11:")) &&
-        alertaVolumeValido(a.motivo, inicio),
+        alertaVolumeValido(a.motivo, inicio) &&
+        alertaVolumeAindaVale(a.motivo, state.volumes_semanais),
       );
 
   // e1RM/PR só com sessão real ancorada

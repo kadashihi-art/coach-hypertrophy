@@ -7,6 +7,7 @@ import type {
   Exercicio,
   GrupoMuscular,
   RegistroSerie,
+  Sessao,
   VolumePorGrupo,
   VolumeSemanal,
 } from "@/lib/domain";
@@ -147,4 +148,62 @@ export function mergeVolumeSessao(
     }
   }
   return [...map.values()];
+}
+
+/**
+ * Volume semanal recalculado a partir das séries registradas (a fonte de verdade).
+ *
+ * Antes o volume era um acumulado: cada conclusão somava as séries da sessão e nada subtraía.
+ * Recomeçar um treino, trocar um treino com séries ou refazê-lo no mesmo dia contava as séries
+ * duas vezes, e o alerta de "acima do limite" disparava sem o músculo ter passado do limite.
+ *
+ * Conta só séries de treinos feitos (concluída/parcial, inclusive execuções guardadas `…#feito-…`)
+ * e as das sessões em `incluir` (a que está sendo concluída). Cada série entra na semana do dia
+ * do treino (`sessao.data`); sem data, no dia de São Paulo em que a série foi feita.
+ * `semanaDe` força a semana de uma sessão (a que está sendo concluída sem data).
+ */
+export function volumeSemanalDosRegistros(
+  registros: RegistroSerie[],
+  sessoes: Pick<Sessao, "id" | "status" | "data">[],
+  exercicios: Exercicio[],
+  opts: { incluir?: string[]; semanaDe?: Record<string, string> } = {},
+): VolumeSemanal[] {
+  const incluir = new Set(opts.incluir ?? []);
+  const porId = new Map(sessoes.map((s) => [s.id, s]));
+  const porSemana = new Map<string, RegistroSerie[]>();
+  for (const r of registros) {
+    const s = porId.get(r.sessao_id);
+    if (!s) continue;
+    const feita = s.status === "concluida" || s.status === "parcial";
+    if (!feita && !incluir.has(s.id)) continue;
+    const semana = opts.semanaDe?.[s.id] ?? (s.data ? isoWeekDoDia(s.data) : isoWeekDe(new Date(r.executado_em)));
+    if (!semana) continue;
+    const l = porSemana.get(semana) ?? [];
+    l.push(r);
+    porSemana.set(semana, l);
+  }
+  let out: VolumeSemanal[] = [];
+  for (const semana of [...porSemana.keys()].sort()) {
+    out = acumularVolumeSemanal(out, porSemana.get(semana)!, exercicios, semana);
+  }
+  return out;
+}
+
+/**
+ * Estado com o volume semanal recalculado das séries (conserta, ao carregar, acumulados que
+ * contaram o mesmo treino duas vezes). Sem diferença, devolve o mesmo objeto.
+ */
+export function comVolumeRecalculado<
+  S extends { registros: RegistroSerie[]; sessoes: Sessao[]; exercicios: Exercicio[]; volumes_semanais: VolumeSemanal[] },
+>(state: S): S {
+  const novo = volumeSemanalDosRegistros(state.registros ?? [], state.sessoes ?? [], state.exercicios ?? []);
+  const chave = (vs: VolumeSemanal[]) =>
+    JSON.stringify(
+      [...vs]
+        .filter((v) => v.series_diretas > 0 || v.series_indiretas > 0)
+        .sort((a, b) => a.semana_iso.localeCompare(b.semana_iso) || a.grupo.localeCompare(b.grupo))
+        .map((v) => [v.semana_iso, v.grupo, v.series_diretas, v.series_indiretas]),
+    );
+  if (chave(novo) === chave(state.volumes_semanais ?? [])) return state;
+  return { ...state, volumes_semanais: novo };
 }
