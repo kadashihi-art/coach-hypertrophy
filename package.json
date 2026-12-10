@@ -73,6 +73,7 @@
     "smoke:fim-treino": "npx --yes tsx scripts/smoke-fim-treino.ts",
     "smoke:alertas-volume": "npx --yes tsx scripts/smoke-alertas-volume.ts",
     "smoke:recomecar": "npx --yes tsx scripts/smoke-recomecar.ts",
+    "smoke:reposicao": "npx --yes tsx scripts/smoke-reposicao.ts",
     "smoke:adaptacao-ao-vivo": "npx --yes tsx scripts/smoke-adaptacao-ao-vivo.ts",
     "smoke:ancorar": "npx --yes tsx scripts/smoke-ancorar.ts",
     "smoke:checkin-deload": "npx --yes tsx scripts/smoke-checkin-deload.ts",

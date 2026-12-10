@@ -7,6 +7,7 @@
  *   saem) e as sessões planejadas voltam a usar essas cargas. Só quando é o último treino
  *   concluído com aqueles exercícios: senão desfazer apagaria a progressão de um treino depois.
  * - O volume semanal é recalculado das séries que ficaram (não conta o treino apagado).
+ * - Reposição: as séries a mais saem; a falta da semana é recalculada ao começar de novo.
  * - Alertas de volume salvos ficam (evitam reaplicar o mesmo ajuste ao concluir de novo); a tela
  *   só mostra os que ainda batem com o volume real (`alertaVolumeAindaVale`).
  */
@@ -15,6 +16,7 @@ import { aplicarEstadoNaPrescricao } from "@/lib/engine/progression";
 import { voltarParaBase } from "@/lib/engine/rampa-volume";
 import { volumeSemanalDosRegistros } from "@/lib/engine/volume";
 import { limparPulos } from "@/lib/inteligencia/tempo-curto";
+import { semReposicao } from "@/lib/treino/reposicao";
 
 export type ResultadoRecomecar =
   | { ok: true; state: AppState; seriesApagadas: number }
@@ -79,7 +81,9 @@ export function recomecarTreinoHoje(state: AppState, sessaoId: string, hoje: str
         finalizada_em: undefined,
         snapshot_conclusao: undefined,
         duracao_real_min: null,
-        prescricoes: comEstado(limparPulos(voltarParaBase(x.prescricoes))),
+        prescricoes: comEstado(semReposicao(limparPulos(voltarParaBase(x.prescricoes)))),
+        plano_do_dia: undefined,
+        reposicoes_geradas: undefined,
         rest_timer: { status: "idle" as const, segundos_totais: 0, segundos_restantes: 0 },
       };
     }

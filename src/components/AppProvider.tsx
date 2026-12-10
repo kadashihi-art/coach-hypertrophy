@@ -43,6 +43,7 @@ import { hojeIsoSaoPaulo, proximaSessao, sessoesDoPlano } from "@/lib/plan/proxi
 import { corrigirDataDoTreinoNoturno, liberarParaHoje, treinoAbertoAntigo } from "@/lib/treino/sessao-aberta";
 import { comVolumeRecalculado } from "@/lib/engine/volume";
 import { recomecarTreinoHoje } from "@/lib/treino/recomecar";
+import { faltaAoEncerrar, reposicaoDoDia, semReposicao } from "@/lib/treino/reposicao";
 import { trocarTreinoHoje } from "@/lib/plan/trocar-hoje";
 import { estimateDurationMin, gerarPlanoFromPerfil } from "@/lib/plan/gerar-plano";
 import {
@@ -81,7 +82,7 @@ import {
   type Rascunho,
 } from "@/lib/plan/editar-treino";
 import { avaliarCheckinDeload } from "@/lib/engine/checkin-deload";
-import { mesocicloEfetivo } from "@/lib/plan/mesociclo";
+import { ehSemanaDeload, mesocicloEfetivo } from "@/lib/plan/mesociclo";
 import { aplicarRampaVolume, marcarAjusteDoDia, voltarParaBase } from "@/lib/engine/rampa-volume";
 import { aplicarVolumeAutorregulado } from "@/lib/inteligencia/volume-autorregulado";
 import type { LeituraDoDia } from "@/lib/inteligencia/leitura-dia";
@@ -664,7 +665,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         : s.registros;
 
       // Séries partem sempre da base do plano: o ajuste do treino anterior não acumula.
-      const basePresc = limparPulos(voltarParaBase(sess.prescricoes)).map((p) => {
+      const basePresc = semReposicao(limparPulos(voltarParaBase(sess.prescricoes))).map((p) => {
         const est = s.estados.find((e) => e.exercicio_id === p.exercicio_id);
         if (!est) return p;
         return aplicarEstadoNaPrescricao(p, est);
@@ -710,7 +711,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
             duracao: (ps) => estimateDurationMin(ps, s.exercicios),
           }).prescricoes
         : deload.prescricoes;
-      const prescricoes = marcarAjusteDoDia(basePresc, doDia);
+      // O que faltou na semana (por músculo) entra hoje nos exercícios do mesmo músculo (só hoje).
+      const repos = reposicaoDoDia({
+        state: { ...s, registros },
+        prescricoes: doDia,
+        hoje: hojeIso,
+        deload: ehSemanaDeload(mesoHoje),
+      });
+      const prescricoes = marcarAjusteDoDia(basePresc, repos.prescricoes);
 
       // Alertas de R5/R6/AGUA do dia (R9 já pode ter vindo do check-in)
       const alertas = [...s.alertas];
@@ -752,6 +760,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
             ? {
                 ...x,
                 prescricoes,
+                // O que estava previsto ao começar (sem a reposição): base da conta semanal por músculo.
+                plano_do_dia: ativos(prescricoes).map((p) => ({ exercicio_id: p.exercicio_id, series: p.series - (p.series_reposicao ?? 0) })),
+                reposicoes_geradas: undefined,
                 status: "em_andamento" as const,
                 data: hojeIso,
                 iniciada_em: new Date().toISOString(),
@@ -998,9 +1009,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const finishSession = useCallback((): DecisaoProgressao[] => {
     let decisoes: DecisaoProgressao[] = [];
     setState((s) => {
+      const sid = s.active_sessao_id;
       const r = concluirSessao(s, { gravarSnapshot: true });
       decisoes = r.decisoes;
-      return r.state;
+      if (!sid) return r.state;
+      // O que ainda falta na semana, por músculo, e em quais treinos da semana entra (só para mostrar).
+      const hoje = hojeIsoSaoPaulo();
+      const geradas = faltaAoEncerrar(r.state, sid, hoje, ehSemanaDeload(mesocicloEfetivo(r.state, hoje)));
+      return {
+        ...r.state,
+        sessoes: r.state.sessoes.map((x) =>
+          x.id === sid
+            ? {
+                ...x,
+                // Reposição feita hoje não vira base do treino (ele se repete toda semana).
+                prescricoes: semReposicao(x.prescricoes),
+                reposicoes_geradas: geradas.length ? geradas : undefined,
+              }
+            : x,
+        ),
+      };
     });
     return decisoes;
   }, []);

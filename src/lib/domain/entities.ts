@@ -150,6 +150,11 @@ export const PrescricaoSchema = z.object({
   ajuste_series_dia: z.number().int().optional(),
   /** Pulado só hoje pelo modo de tempo curto (src/lib/inteligencia/tempo-curto.ts). Some no próximo início do treino. */
   pulado_hoje: z.boolean().optional(),
+  /**
+   * Séries a mais só hoje para repor o volume que faltou na semana (src/lib/treino/reposicao.ts).
+   * Já estão em `series` e em `ajuste_series_dia`; aqui só para mostrar. Some no próximo início.
+   */
+  series_reposicao: z.number().int().positive().optional(),
 });
 export type Prescricao = z.infer<typeof PrescricaoSchema>;
 
@@ -500,5 +505,33 @@ export const SessaoSchema = SessaoBaseSchema.extend({
   ancoras_sessao: z.array(AncoraSessaoSchema).optional(),
   leitura_dia: LeituraDiaSchema.optional(),
   snapshot_conclusao: SnapshotConclusaoSchema.optional(),
+  /** Exercícios e séries previstos quando o treino começou (volume previsto por músculo). */
+  plano_do_dia: z.array(z.object({ exercicio_id: z.string(), series: z.number().int().nonnegative() })).optional(),
+  /**
+   * Ao concluir: o que ainda falta por músculo e em quais treinos deve entrar (desta semana ou o primeiro da seguinte).
+   * Só para mostrar no fim do treino (a reposição é recalculada na hora, ao começar cada treino).
+   */
+  reposicoes_geradas: z
+    .array(
+      z.object({
+        grupo: GrupoMuscularSchema,
+        faltou: z.number().int().positive(),
+        nao_feitos: z.array(z.string()).default([]),
+        destinos: z
+          .array(
+            z.object({
+              sessao_id: z.string(),
+              nome: z.string(),
+              series: z.number().int().positive(),
+              /** Dia previsto na agenda (YYYY-MM-DD), quando tem. */
+              data: z.string().optional(),
+              /** Vai para o primeiro treino desse músculo da semana seguinte (passa uma vez só). */
+              semana_seguinte: z.boolean().optional(),
+            }),
+          )
+          .default([]),
+      }),
+    )
+    .optional(),
 });
 export type Sessao = z.infer<typeof SessaoSchema>;

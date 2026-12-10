@@ -27,6 +27,7 @@ import {
 } from "@/components/ui";
 import { addDaysIso } from "@/lib/plan/calendario";
 import { treinoAbertoAntigo } from "@/lib/treino/sessao-aberta";
+import { origemReposicoes, reposicaoDoDia, semReposicao, textoReposicoes } from "@/lib/treino/reposicao";
 import {
   hojeIsoSaoPaulo,
   proximaSessao,
@@ -153,7 +154,7 @@ export default function HojePage() {
   const rampaPreview = useMemo(() => {
     if (!sess || !hojeIso || emAndamento) return null;
     return aplicarRampaVolume({
-      prescricoes: limparPulos(voltarParaBase(sess.prescricoes)),
+      prescricoes: semReposicao(limparPulos(voltarParaBase(sess.prescricoes))),
       exercicios: state.exercicios,
       estados: state.estados,
       mesociclo: meso,
@@ -221,7 +222,7 @@ export default function HojePage() {
     const base = new Map(voltarParaBase(sess.prescricoes).map((p) => [p.id, p.series]));
     return montarBriefing({
       state,
-      prescricoes: ativos(tempoPreview?.prescricoes ?? deloadPreview?.prescricoes ?? limparPulos(sess.prescricoes)),
+      prescricoes: ativos(tempoPreview?.prescricoes ?? deloadPreview?.prescricoes ?? semReposicao(limparPulos(sess.prescricoes))),
       mesociclo: meso,
       checkin: ck ?? null,
       hojeIso,
@@ -292,6 +293,18 @@ export default function HojePage() {
           : temAgenda && hoje && !sessHoje
             ? "descanso"
             : "novo";
+  // Reposição: o que faltou na semana (por músculo) entra hoje nos exercícios do mesmo músculo (prévia do início).
+  const reposHoje =
+    estadoHero === "novo" && sess && hoje
+      ? reposicaoDoDia({
+          state,
+          prescricoes: tempoPreview?.prescricoes ?? deloadPreview?.prescricoes ?? semReposicao(sess.prescricoes),
+          hoje,
+          deload: ehSemanaDeload(meso),
+        })
+      : null;
+  // Duração de hoje com a reposição (o exercício reposto também leva tempo).
+  const duracaoHoje = reposHoje?.aplicadas.length ? estimateDurationMin(ativos(reposHoje.prescricoes), state.exercicios) : duracaoDia;
   const proxData = dataEfetiva(sess?.id)
     ? new Date(`${dataEfetiva(sess?.id)}T12:00:00`).toLocaleDateString("pt-BR", { weekday: "long" })
     : null;
@@ -341,6 +354,14 @@ export default function HojePage() {
   }
   if (aviso && sess?.id === agenda.pendentes[0]?.sessao_id) {
     mensagens.push({ id: "pendente", tom: "atencao", titulo: aviso.titulo, texto: aviso.texto });
+  }
+  if (!parqBloqueado && reposHoje?.aplicadas.length) {
+    mensagens.push({
+      id: "reposicao",
+      tom: "info",
+      titulo: "Repondo o que faltou",
+      texto: `${origemReposicoes(reposHoje.aplicadas)}, então hoje entram ${textoReposicoes(reposHoje.aplicadas, state.exercicios)}. Só hoje, e a carga não muda.`,
+    });
   }
   if (!parqBloqueado && deloadResumo) {
     mensagens.push({ id: "rampa", tom: "info", titulo: ehSemanaDeload(meso) ? "Semana leve" : "Ajuste de hoje", texto: deloadResumo });
@@ -486,7 +507,9 @@ export default function HojePage() {
 
   // Séries do dia no cartão: já com rampa, ajuste por músculo, check-in e tempo curto (o mesmo que o treino vai usar).
   const prescricoesHero =
-    estadoHero === "novo" ? ativos(tempoPreview?.prescricoes ?? deloadPreview?.prescricoes ?? sess?.prescricoes ?? []) : (sess?.prescricoes ?? []);
+    estadoHero === "novo"
+      ? ativos(reposHoje?.prescricoes ?? tempoPreview?.prescricoes ?? deloadPreview?.prescricoes ?? semReposicao(sess?.prescricoes ?? []))
+      : (sess?.prescricoes ?? []);
   const ctaDisabled = !sess || !!plano?.bloqueado || sess.prescricoes.length === 0 || parqBloqueado;
   const coachPergunta = sess
     ? `Por que ${sess.nome} hoje com esse volume?`
@@ -566,7 +589,7 @@ export default function HojePage() {
             <>
               <h2 className="text-3xl font-bold tracking-tight">{sess.nome}</h2>
               <div className="mt-2 flex flex-wrap gap-2 text-sm text-bone-300">
-                <span className="num">~{estadoHero === "novo" ? (tempoPreview ? tempoPreview.duracao_depois : duracaoDia || sess.duracao_estimada_min) : sess.duracao_estimada_min} min</span>
+                <span className="num">~{estadoHero === "novo" ? (tempoPreview ? tempoPreview.duracao_depois : duracaoHoje || sess.duracao_estimada_min) : sess.duracao_estimada_min} min</span>
                 <span>·</span>
                 <span>{sess.grupos.slice(0, 4).map((g) => labelGrupo(g).toLowerCase()).join(" · ")}</span>
               </div>
@@ -592,7 +615,9 @@ export default function HojePage() {
                 return (
                   <li key={p.id} className="text-sm">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="min-w-0 truncate font-medium">{ex?.nome ?? "Exercício"}</span>
+                      <span className="min-w-0 truncate font-medium">
+                        {ex?.nome ?? "Exercício"}
+                      </span>
                       <span className="load-num shrink-0 text-bone-200">
                         {p.series}×{p.faixa_reps[0]}–{p.faixa_reps[1]}
                         {(() => {
@@ -670,7 +695,7 @@ export default function HojePage() {
               <Button onClick={iniciar} disabled={ctaDisabled} className="motion-cta-glow min-h-14 py-5 text-lg">
                 {estadoHero === "andamento"
                   ? `Continuar · série ${Math.min(feitas + 1, totalSeries || 1)}/${totalSeries}`
-                  : `Começar · ~${tempoPreview ? tempoPreview.duracao_depois : duracaoDia || sess.duracao_estimada_min} min`}
+                  : `Começar · ~${tempoPreview ? tempoPreview.duracao_depois : duracaoHoje || sess.duracao_estimada_min} min`}
               </Button>
               </>
             )}

@@ -572,6 +572,11 @@ export default function TreinoPage() {
           <ExercicioImagem ex={exercicioAtivo} size={44} />
           <h1 className="flex-1 text-xl font-bold leading-tight">
             {exercicioAtivo.nome}
+            {presc?.series_reposicao ? (
+              <span className="ml-2 text-xs font-normal text-accent" data-testid="tag-reposicao">
+                (+{presc.series_reposicao} de reposição)
+              </span>
+            ) : null}
             {ocupado && (
               <span className="ml-2 text-xs font-normal text-accent">
                 (alternativa)
