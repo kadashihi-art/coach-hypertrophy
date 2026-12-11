@@ -21,6 +21,9 @@ Smoke: `smoke:selecao-exercicios`.
 | Plotkin et al., 2023 (Front Physiol) | Hip thrust e agachamento: glúteo parecido; o agachamento ainda fez crescer quadríceps e adutores. |
 | Haugen et al., 2023 (BMC Sports Sci Med Rehabil) | Máquina e peso livre: hipertrofia parecida. |
 | Kassiano et al., 2022 (J Strength Cond Res, revisão) | Variar ajuda quando cobre ângulos diferentes; trocar demais atrapalha. |
+| Schoenfeld, Ogborn & Krieger, 2017 (J Sports Sci, meta-análise) | Relação gradual entre séries por semana e hipertrofia (usado em "como compensar"). |
+| Schoenfeld, Grgic & Krieger, 2019 (J Sports Sci, meta-análise) | Com o volume da semana igual, a frequência muda pouco a hipertrofia (repor em outro dia vale). |
+| Remmert, Pelland et al. (SportRxiv, pré-print) | Retorno decrescente quando a sessão acumula muitas séries do músculo (perto de 11 fracionadas): espalhar a reposição. |
 
 Sem fonte conferida, o app não cita estudo: o exercício recebe só a explicação geral do tipo (composto ou isolador).
 

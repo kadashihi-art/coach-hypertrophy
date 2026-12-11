@@ -14,6 +14,7 @@ import {
 import type {
   AppState,
   FeedbackMusculo,
+  GrupoMuscular,
   Checkin,
   Perfil,
   RegistroSerie,
@@ -44,6 +45,13 @@ import { corrigirDataDoTreinoNoturno, liberarParaHoje, treinoAbertoAntigo } from
 import { comVolumeRecalculado } from "@/lib/engine/volume";
 import { recomecarTreinoHoje } from "@/lib/treino/recomecar";
 import { faltaAoEncerrar, reposicaoDoDia, semReposicao } from "@/lib/treino/reposicao";
+import {
+  comCompensacao,
+  compensacaoDaOpcao,
+  escolherAutomaticamente,
+  semAutomaticas,
+  type OpcaoCompensacao,
+} from "@/lib/treino/compensar";
 import { trocarTreinoHoje } from "@/lib/plan/trocar-hoje";
 import { estimateDurationMin, gerarPlanoFromPerfil } from "@/lib/plan/gerar-plano";
 import {
@@ -149,6 +157,8 @@ type Ctx = {
   ) => { ok: boolean; motivo?: "com_series" | "invalido" | "treino_depois"; saiu?: string | null; desmarcados?: string[]; feitosHoje?: string[]; seriesApagadas?: number };
   /** Recomeçar o treino de hoje do zero (apaga as séries de hoje dele; só após confirmar). */
   recomecarTreino: (sessaoId: string) => { ok: boolean; motivo?: "invalido" | "outro_dia" | "treino_depois"; seriesApagadas?: number };
+  /** Escolhe como compensar a falta de um músculo nesta semana (fim do treino). */
+  escolherCompensacao: (grupo: GrupoMuscular, opcao: OpcaoCompensacao) => void;
   markCalendario: (
     sessaoId: string | null,
     action: AcaoDia,
@@ -714,6 +724,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // O que faltou na semana (por músculo) entra hoje nos exercícios do mesmo músculo (só hoje).
       const repos = reposicaoDoDia({
         state: { ...s, registros },
+        sessaoId: sid,
         prescricoes: doDia,
         hoje: hojeIso,
         deload: ehSemanaDeload(mesoHoje),
@@ -752,6 +763,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return {
         ...s,
         registros,
+        // Exercício novo do bloco de reposição: entra na memória de carga.
+        estados: repos.estadosNovos.length ? [...s.estados, ...repos.estadosNovos] : s.estados,
         active_sessao_id: sid,
         logger_prescricao_id: firstPresc,
         alertas,
@@ -761,7 +774,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 ...x,
                 prescricoes,
                 // O que estava previsto ao começar (sem a reposição): base da conta semanal por músculo.
-                plano_do_dia: ativos(prescricoes).map((p) => ({ exercicio_id: p.exercicio_id, series: p.series - (p.series_reposicao ?? 0) })),
+                plano_do_dia: ativos(prescricoes)
+                  .filter((p) => !p.reposicao_extra)
+                  .map((p) => ({ exercicio_id: p.exercicio_id, series: p.series - (p.series_reposicao ?? 0) })),
                 reposicoes_geradas: undefined,
                 status: "em_andamento" as const,
                 data: hojeIso,
@@ -1015,10 +1030,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!sid) return r.state;
       // O que ainda falta na semana, por músculo, e em quais treinos da semana entra (só para mostrar).
       const hoje = hojeIsoSaoPaulo();
-      const geradas = faltaAoEncerrar(r.state, sid, hoje, ehSemanaDeload(mesocicloEfetivo(r.state, hoje)));
+      // Escolhas automáticas da semana são refeitas; a do usuário fica.
+      const base = semAutomaticas(r.state, hoje);
+      const geradas = faltaAoEncerrar(base, sid, hoje, ehSemanaDeload(mesocicloEfetivo(r.state, hoje)), { semBloco: true });
+      // Para cada músculo que falta, o app já deixa escolhida a forma recomendada de compensar.
+      const comEscolhas = escolherAutomaticamente(base, geradas, hoje, sid, new Date().toISOString());
       return {
-        ...r.state,
-        sessoes: r.state.sessoes.map((x) =>
+        ...comEscolhas,
+        sessoes: comEscolhas.sessoes.map((x) =>
           x.id === sid
             ? {
                 ...x,
@@ -1198,6 +1217,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return { ok: true, seriesApagadas: r.seriesApagadas };
   }, [state]);
 
+  const escolherCompensacao = useCallback((grupo: GrupoMuscular, opcao: OpcaoCompensacao) => {
+    setState((s) => comCompensacao(s, compensacaoDaOpcao(opcao, grupo, hojeIsoSaoPaulo(), false, new Date().toISOString())));
+  }, []);
+
   const markCalendario = useCallback(
     (sessaoId: string | null, action: AcaoDia, dataDia: string, escolhido?: string | null) => {
       setState((s) => marcarDia(s, agendaEfetiva(s, hojeIsoSaoPaulo()).sessoes, dataDia, sessaoId, action, escolhido));
@@ -1319,6 +1342,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       markCalendario,
       trocarTreinoDeHoje,
       recomecarTreino,
+      escolherCompensacao,
       syncErro,
       limparDiaCalendario,
       desfazerLimpezaDia,
@@ -1359,6 +1383,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       markCalendario,
       trocarTreinoDeHoje,
       recomecarTreino,
+      escolherCompensacao,
       syncErro,
       limparDiaCalendario,
       desfazerLimpezaDia,

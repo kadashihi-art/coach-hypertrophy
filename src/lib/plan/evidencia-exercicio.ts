@@ -23,7 +23,10 @@ export type EstudoId =
   | "rosca_inclinada_2025"
   | "plotkin_2023_gluteo"
   | "haugen_2023_maquina"
-  | "kassiano_2022_variacao";
+  | "kassiano_2022_variacao"
+  | "schoenfeld_2017_volume"
+  | "schoenfeld_2019_frequencia"
+  | "remmert_volume_sessao";
 
 export type Estudo = { ref: string; achado: string };
 
@@ -67,6 +70,18 @@ export const ESTUDOS: Record<EstudoId, Estudo> = {
   kassiano_2022_variacao: {
     ref: "Kassiano et al., 2022 (J Strength Cond Res, revisão)",
     achado: "Variar exercício ajuda quando cobre ângulos diferentes; trocar demais ou repetir exercícios iguais atrapalha.",
+  },
+  schoenfeld_2017_volume: {
+    ref: "Schoenfeld, Ogborn & Krieger, 2017 (J Sports Sci, meta-análise)",
+    achado: "Mais séries por semana dão mais hipertrofia, numa relação gradual: o que pesa é o volume somado das semanas, não uma série a mais ou a menos.",
+  },
+  schoenfeld_2019_frequencia: {
+    ref: "Schoenfeld, Grgic & Krieger, 2019 (J Sports Sci, meta-análise)",
+    achado: "Com o mesmo volume na semana, treinar o músculo mais ou menos vezes dá hipertrofia parecida: dá pra repor em outro dia.",
+  },
+  remmert_volume_sessao: {
+    ref: "Remmert, Pelland et al. (SportRxiv, pré-print)",
+    achado: "O ganho por série cai quando a mesma sessão acumula muitas séries do músculo (perto de 11 séries fracionadas): espalhar rende mais que concentrar.",
   },
 };
 
