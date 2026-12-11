@@ -298,6 +298,7 @@ export default function HojePage() {
     estadoHero === "novo" && sess && hoje
       ? reposicaoDoDia({
           state,
+          sessaoId: sess.id,
           prescricoes: tempoPreview?.prescricoes ?? deloadPreview?.prescricoes ?? semReposicao(sess.prescricoes),
           hoje,
           deload: ehSemanaDeload(meso),

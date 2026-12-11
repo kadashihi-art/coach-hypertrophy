@@ -155,8 +155,27 @@ export const PrescricaoSchema = z.object({
    * Já estão em `series` e em `ajuste_series_dia`; aqui só para mostrar. Some no próximo início.
    */
   series_reposicao: z.number().int().positive().optional(),
+  /** Exercício que entrou só hoje como bloco curto de reposição (sai no próximo início). */
+  reposicao_extra: z.boolean().optional(),
 });
 export type Prescricao = z.infer<typeof PrescricaoSchema>;
+
+/**
+ * Como compensar a falta de um músculo numa semana (src/lib/treino/compensar.ts).
+ * `auto`: o app escolheu (a recomendada) ao encerrar; o usuário pode trocar.
+ */
+export const CompensacaoSchema = z.object({
+  /** Segunda-feira da semana (YYYY-MM-DD). */
+  semana: z.string(),
+  grupo: GrupoMuscularSchema,
+  modo: z.enum(["proximos_treinos", "bloco_extra", "deixar"]),
+  sessao_id: z.string().optional(),
+  exercicio_id: z.string().optional(),
+  series: z.number().int().positive().optional(),
+  auto: z.boolean().optional(),
+  escolhido_em: z.string(),
+});
+export type Compensacao = z.infer<typeof CompensacaoSchema>;
 
 export const VolumePorGrupoSchema = z.object({
   grupo: GrupoMuscularSchema,

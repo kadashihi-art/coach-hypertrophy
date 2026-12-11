@@ -25,8 +25,15 @@
  * exercícios do músculo que já estão lá: primeiro o mesmo exercício que ficou de fora, depois o
  * composto, uma série de cada vez. Teto: 10 séries diretas do músculo na sessão; o que não couber
  * fica para o próximo treino. Não entra em semana de deload. Cargas não mudam.
+ *
+ * Como compensar (escolha por músculo e semana em `compensacoes`, ver src/lib/treino/compensar.ts):
+ * - `proximos_treinos` (padrão): como acima. Se ainda há outro treino do músculo na semana, hoje
+ *   entra só metade (arredondada para cima): espalhar rende mais que concentrar numa sessão.
+ * - `bloco_extra`: um isolador do músculo entra no fim de outro treino escolhido (só naquele dia,
+ *   `reposicao_extra`); os outros treinos não repõem esse músculo.
+ * - `deixar`: a falta do músculo sai da conta da semana (e não passa para a seguinte).
  */
-import type { AppState, Exercicio, GrupoMuscular, Prescricao, Sessao } from "@/lib/domain";
+import type { AppState, Compensacao, EstadoExercicio, Exercicio, GrupoMuscular, Prescricao, Sessao } from "@/lib/domain";
 import { ehSeriePreparatoria } from "@/lib/domain/enums";
 import { volumeExtraDoRegistro } from "@/lib/engine/tecnicas";
 import { MAX_SERIES_SESSAO_GRUPO } from "@/lib/plan/equilibrar-volume";
@@ -34,11 +41,15 @@ import { agendaEfetiva } from "@/lib/plan/pendente";
 import { inicioDaSemana, fimDaSemana, somarDias } from "@/lib/cardio";
 import { ehSemanaDeload, mesocicloEfetivo } from "@/lib/plan/mesociclo";
 import { labelGrupo } from "@/lib/labels";
+import { novaPrescricao } from "@/lib/plan/editar-treino";
 
-/** Tira a marca de reposição de um treino anterior (as séries voltam pela base em `voltarParaBase`). */
+/**
+ * Tira a reposição de um treino anterior: o bloco extra sai e a marca das séries a mais some
+ * (as séries voltam pela base em `voltarParaBase`).
+ */
 export function semReposicao(ps: Prescricao[]): Prescricao[] {
-  if (!ps.some((p) => p.series_reposicao)) return ps;
-  return ps.map((p) => {
+  if (!ps.some((p) => p.series_reposicao || p.reposicao_extra)) return ps;
+  return ps.filter((p) => !p.reposicao_extra).map((p) => {
     if (!p.series_reposicao) return p;
     const { series_reposicao: _r, ...rest } = p;
     void _r;
@@ -78,7 +89,20 @@ export type Faltou = {
   da_semana_passada?: number;
 };
 
-type FonteFalta = Pick<AppState, "registros" | "exercicios" | "sessoes"> & Partial<Pick<AppState, "plano">>;
+type FonteFalta = Pick<AppState, "registros" | "exercicios" | "sessoes"> & Partial<Pick<AppState, "plano" | "compensacoes">>;
+
+/** Escolha de como compensar o músculo na semana de `dia` (null = padrão: próximos treinos). */
+export function compensacaoDe(
+  state: Partial<Pick<AppState, "compensacoes">>,
+  dia: string,
+  grupo: GrupoMuscular,
+): Compensacao | null {
+  const semana = inicioDaSemana(dia);
+  return (state.compensacoes ?? []).find((c) => c.semana === semana && c.grupo === grupo) ?? null;
+}
+
+const deixados = (state: FonteFalta, dia: string) =>
+  new Set((state.compensacoes ?? []).filter((c) => c.semana === inicioDaSemana(dia) && c.modo === "deixar").map((c) => c.grupo));
 
 /** Previsto e feito por músculo nos treinos feitos entre `ini` e `fim`. */
 function balanco(state: FonteFalta, ini: string, fim: string, incluir?: string) {
@@ -110,10 +134,12 @@ function balanco(state: FonteFalta, ini: string, fim: string, incluir?: string) 
 function faltas(
   b: ReturnType<typeof balanco>,
   vinda: Map<GrupoMuscular, Faltou> = new Map(),
+  deixar: Set<GrupoMuscular> = new Set(),
 ): Faltou[] {
   const out: Faltou[] = [];
   const grupos = new Set<GrupoMuscular>([...b.prev.keys(), ...vinda.keys()]);
   for (const grupo of grupos) {
+    if (deixar.has(grupo)) continue;
     const v = b.prev.get(grupo) ?? { efetivo: 0, diretas: 0 };
     const c = vinda.get(grupo)?.series ?? 0;
     if (v.diretas + c <= 0) continue;
@@ -139,13 +165,17 @@ export function faltaDaSemana(state: FonteFalta, hoje: string, opts: { incluir?:
   const deloadPassada = !!state.plano && ehSemanaDeload(mesocicloEfetivo({ plano: state.plano, registros: state.registros }, fimPassada));
   const vinda = deloadPassada
     ? new Map<GrupoMuscular, Faltou>()
-    : new Map(faltas(balanco(state, inicioDaSemana(fimPassada), fimPassada, opts.incluir)).map((f) => [f.grupo, f]));
-  return faltas(balanco(state, ini, fimDaSemana(hoje), opts.incluir), vinda);
+    : new Map(
+        faltas(balanco(state, inicioDaSemana(fimPassada), fimPassada, opts.incluir), undefined, deixados(state, fimPassada)).map((f) => [f.grupo, f]),
+      );
+  return faltas(balanco(state, ini, fimDaSemana(hoje), opts.incluir), vinda, deixados(state, hoje));
 }
 
 /** A falta da própria semana (sem o que veio da anterior): é o que pode passar para a próxima. */
 function faltaPropriaDaSemana(state: FonteFalta, hoje: string, incluir?: string): Map<GrupoMuscular, number> {
-  return new Map(faltas(balanco(state, inicioDaSemana(hoje), fimDaSemana(hoje), incluir)).map((f) => [f.grupo, f.series]));
+  return new Map(
+    faltas(balanco(state, inicioDaSemana(hoje), fimDaSemana(hoje), incluir), undefined, deixados(state, hoje)).map((f) => [f.grupo, f.series]),
+  );
 }
 
 const seriesDoGrupo = (ps: Prescricao[], exercicios: Exercicio[], grupo: GrupoMuscular) =>
@@ -157,6 +187,8 @@ export type ReposicaoAplicada = {
   por_exercicio: { exercicio_id: string; series: number }[];
   /** Parte veio do que a semana passada terminou devendo. */
   da_semana_passada?: boolean;
+  /** Bloco curto de um isolador que entrou só hoje no fim do treino. */
+  extra?: boolean;
 };
 
 /**
@@ -206,21 +238,83 @@ export function aplicarReposicoes(input: {
   return { prescricoes: ps, aplicadas };
 }
 
+/** Treinos planejados que ainda vêm nesta semana, depois de hoje, com exercício do músculo. */
+export function outrosTreinosDoGrupo(state: AppState, hoje: string, grupo: GrupoMuscular, excluir?: string | null): Sessao[] {
+  const fim = fimDaSemana(hoje);
+  return agendaEfetiva(state, hoje).sessoes.filter(
+    (x) =>
+      x.status === "planejada" &&
+      x.id !== excluir &&
+      !x.id.includes("#") &&
+      !!x.data &&
+      x.data > hoje &&
+      x.data <= fim &&
+      semReposicao(x.prescricoes).some((p) => !p.pulado_hoje && exDe(state.exercicios, p.exercicio_id)?.grupo_primario === grupo),
+  );
+}
+
 /**
- * Reposição do treino que vai começar hoje (no início e na prévia do Hoje).
- * Treino em andamento não conta como feito; o recomeçado já voltou a planejado e sem séries; o
- * repetido na semana conta a execução anterior (guardada como avulso ao começar).
+ * Reposição do treino que vai começar hoje (no início e na prévia do Hoje), seguindo a forma de
+ * compensar escolhida para cada músculo. Treino em andamento não conta como feito; o recomeçado
+ * já voltou a planejado e sem séries; o repetido na semana conta a execução anterior.
  */
 export function reposicaoDoDia(input: {
-  state: FonteFalta;
+  state: AppState;
+  /** Treino que vai começar (para o bloco extra e para dividir com o próximo treino do músculo). */
+  sessaoId?: string | null;
   prescricoes: Prescricao[];
   hoje: string;
   deload?: boolean;
-}): { prescricoes: Prescricao[]; aplicadas: ReposicaoAplicada[] } {
-  if (input.deload) return { prescricoes: input.prescricoes, aplicadas: [] };
-  const fs = faltaDaSemana(input.state, input.hoje);
-  if (!fs.length) return { prescricoes: input.prescricoes, aplicadas: [] };
-  return aplicarReposicoes({ prescricoes: input.prescricoes, faltas: fs, exercicios: input.state.exercicios });
+}): { prescricoes: Prescricao[]; aplicadas: ReposicaoAplicada[]; estadosNovos: EstadoExercicio[] } {
+  const vazio = { prescricoes: input.prescricoes, aplicadas: [], estadosNovos: [] };
+  if (input.deload) return vazio;
+  const { state, hoje, sessaoId } = input;
+  const fs = faltaDaSemana(state, hoje);
+  if (!fs.length) return vazio;
+
+  const normais: Faltou[] = [];
+  const blocos: { f: Faltou; c: Compensacao }[] = [];
+  for (const f of fs) {
+    const c = compensacaoDe(state, hoje, f.grupo);
+    if (c?.modo === "bloco_extra" && c.sessao_id && c.exercicio_id) {
+      if (c.sessao_id === sessaoId) blocos.push({ f, c });
+      continue; // os outros treinos não repõem: o bloco está marcado em outro
+    }
+    // Outro treino do músculo ainda vem nesta semana: hoje só metade (espalhar rende mais).
+    const outro = outrosTreinosDoGrupo(state, hoje, f.grupo, sessaoId).length > 0;
+    normais.push(outro && f.series > 1 ? { ...f, series: Math.ceil(f.series / 2) } : f);
+  }
+  const r = aplicarReposicoes({ prescricoes: input.prescricoes, faltas: normais, exercicios: state.exercicios });
+
+  const sess = sessaoId ? state.sessoes.find((x) => x.id === sessaoId) : undefined;
+  const estadosNovos: EstadoExercicio[] = [];
+  let ps = r.prescricoes;
+  const aplicadas = [...r.aplicadas];
+  for (const { f, c } of blocos) {
+    const ex = exDe(state.exercicios, c.exercicio_id!);
+    if (!sess || !ex || ps.some((p) => p.exercicio_id === ex.id && !p.pulado_hoje)) continue;
+    const n = Math.min(f.series, c.series ?? 4, MAX_SERIES_SESSAO_GRUPO - seriesDoGrupo(ps, state.exercicios, f.grupo));
+    if (n <= 0) continue;
+    const isolador = ps.find((p) => !exDe(state.exercicios, p.exercicio_id)?.composto);
+    const nova = novaPrescricao(state, { ...sess, prescricoes: ps }, ex, {
+      id: `${sess.id}-repo-${ex.id}`,
+      ordem: Math.max(0, ...ps.map((p) => p.ordem)) + 1,
+      series: n,
+      faixa: isolador?.faixa_reps ?? [10, 15],
+      rir: isolador?.rir_alvo ?? 1,
+      excluirIds: ps.map((p) => p.exercicio_id),
+    });
+    ps = [...ps, { ...nova.prescricao, series_reposicao: n, reposicao_extra: true }];
+    if (nova.estadoNovo && !state.estados.some((e) => e.exercicio_id === ex.id)) estadosNovos.push(nova.estadoNovo);
+    aplicadas.push({
+      grupo: f.grupo,
+      series: n,
+      por_exercicio: [{ exercicio_id: ex.id, series: n }],
+      extra: true,
+      ...(f.da_semana_passada ? { da_semana_passada: true } : {}),
+    });
+  }
+  return { prescricoes: ps, aplicadas, estadosNovos };
 }
 
 export type ReposicaoGerada = NonNullable<Sessao["reposicoes_geradas"]>[number];
@@ -230,7 +324,13 @@ export type ReposicaoGerada = NonNullable<Sessao["reposicoes_geradas"]>[number];
  * de 10 por sessão): primeiro os que ainda vêm nesta semana; o que for desta semana e não couber
  * vai para o primeiro treino desse músculo na semana seguinte. Em deload, nada.
  */
-export function faltaAoEncerrar(state: AppState, sessaoId: string, hoje: string, deload?: boolean): ReposicaoGerada[] {
+export function faltaAoEncerrar(
+  state: AppState,
+  sessaoId: string,
+  hoje: string,
+  deload?: boolean,
+  opts: { semBloco?: boolean } = {},
+): ReposicaoGerada[] {
   if (deload) return [];
   const fs = faltaDaSemana(state, hoje, { incluir: sessaoId });
   if (!fs.length) return [];
@@ -251,10 +351,18 @@ export function faltaAoEncerrar(state: AppState, sessaoId: string, hoje: string,
   return fs.map((f) => {
     let resta = f.series;
     const destinos: ReposicaoGerada["destinos"] = [];
-    for (const d of nestaSemana) {
+    const c = compensacaoDe(state, hoje, f.grupo);
+    const bloco = c?.modo === "bloco_extra" && !opts.semBloco ? nestaSemana.find((d) => d.id === c.sessao_id) : undefined;
+    if (bloco) {
+      const n = Math.min(resta, c!.series ?? 4);
+      return { grupo: f.grupo, faltou: f.series, nao_feitos: f.nao_feitos, destinos: [{ sessao_id: bloco.id, nome: bloco.nome, series: n, ...(bloco.data ? { data: bloco.data } : {}) }] };
+    }
+    const comGrupo = nestaSemana.filter((d) => temGrupo(d, f.grupo));
+    for (const d of comGrupo) {
       if (resta <= 0) break;
-      if (!temGrupo(d, f.grupo)) continue;
-      const n = Math.min(resta, cabeEm(d, f.grupo));
+      // Dois treinos do músculo ainda nesta semana: divide (o primeiro leva a metade, para cima).
+      const parte = d === comGrupo[0] && !!comGrupo[1]?.data && resta > 1 ? Math.ceil(resta / 2) : resta;
+      const n = Math.min(parte, cabeEm(d, f.grupo));
       if (n <= 0) continue;
       destinos.push({ sessao_id: d.id, nome: d.nome, series: n, ...(d.data ? { data: d.data } : {}) });
       resta -= n;
@@ -278,8 +386,10 @@ export function origemReposicoes(aplicadas: ReposicaoAplicada[]): string {
 /** "+4 de glúteos (Hip thrust +4) e +4 de isquiotibiais (Cadeira flexora +4)". */
 export function textoReposicoes(aplicadas: ReposicaoAplicada[], exercicios: Exercicio[]): string {
   const nome = (id: string) => exDe(exercicios, id)?.nome ?? "Exercício";
-  const xs = aplicadas.map(
-    (a) => `+${a.series} de ${labelGrupo(a.grupo).toLowerCase()} (${a.por_exercicio.map((x) => `${nome(x.exercicio_id)} +${x.series}`).join(", ")})`,
+  const xs = aplicadas.map((a) =>
+    a.extra
+      ? `${a.series} ${a.series === 1 ? "série" : "séries"} de ${nome(a.por_exercicio[0]!.exercicio_id)} no fim, para ${labelGrupo(a.grupo).toLowerCase()}`
+      : `+${a.series} de ${labelGrupo(a.grupo).toLowerCase()} (${a.por_exercicio.map((x) => `${nome(x.exercicio_id)} +${x.series}`).join(", ")})`,
   );
   return xs.length > 1 ? `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}` : (xs[0] ?? "");
 }

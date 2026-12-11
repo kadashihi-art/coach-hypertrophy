@@ -574,7 +574,7 @@ export default function TreinoPage() {
             {exercicioAtivo.nome}
             {presc?.series_reposicao ? (
               <span className="ml-2 text-xs font-normal text-accent" data-testid="tag-reposicao">
-                (+{presc.series_reposicao} de reposição)
+                {presc.reposicao_extra ? "(reposição, só hoje)" : `(+${presc.series_reposicao} de reposição)`}
               </span>
             ) : null}
             {ocupado && (

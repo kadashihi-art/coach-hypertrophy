@@ -11,6 +11,7 @@ import { z } from "zod";
 import {
   AlertaSegurancaSchema,
   CardioSchema,
+  CompensacaoSchema,
   FeedbackMusculoSchema,
   CheckinSchema,
   DecisaoProgressaoSchema,
@@ -100,5 +101,7 @@ export const AppStateSchema = z.object({
   dias_limpos: z.array(z.string()).optional(),
   /** Feedback por músculo (estímulo, articulação, recuperação) que regula o volume do dia. */
   feedbacks_musculo: z.array(FeedbackMusculoSchema).optional(),
+  /** Como compensar a falta de cada músculo na semana (escolha do app ou do usuário). */
+  compensacoes: z.array(CompensacaoSchema).optional(),
 });
 export type AppState = z.infer<typeof AppStateSchema>;
