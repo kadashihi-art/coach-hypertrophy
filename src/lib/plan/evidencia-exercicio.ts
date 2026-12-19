@@ -116,6 +116,17 @@ export const MERITO: Partial<Record<string, Merito>> = {
   rdl_halteres: { bonus: 0, vantagem: "Posterior e glúteo alongados no quadril: complementa a flexora, que trabalha no joelho." },
   elevacao_lateral_cabo: { bonus: 0, vantagem: "O cabo mantém tensão no deltoide lateral também embaixo, onde o halter alivia." },
   crucifixo_cabo: { bonus: 0, vantagem: "Peito trabalhado aberto (alongado), com tensão do começo ao fim." },
+  supino_inclinado_articulado: { bonus: 3, vantagem: "Inclinado trabalha mais a parte de cima do peito; com anilhas, cada braço empurra sozinho e a carga sobe em passos pequenos.", estudo: "chaves_inclinado" },
+  supino_inclinado_multi_press: { bonus: 3, vantagem: "Inclinado trabalha mais a parte de cima do peito, com trajetória guiada.", estudo: "chaves_inclinado" },
+  remada_vertical_neutra: { bonus: 0, vantagem: "Pegada neutra, cotovelos perto do corpo: puxa mais o dorsal, e o peito apoiado tira a lombar da jogada." },
+  remada_vertical_aberta: { bonus: 0, vantagem: "Pegada aberta, cotovelos altos: puxa mais a parte de cima das costas e o deltoide posterior." },
+  remada_apoiada_articulada: { bonus: 0, vantagem: "Peito apoiado tira a lombar da jogada; com anilhas, a carga sobe em passos pequenos." },
+  remada_apoiada_articulada_unilateral: { bonus: 0, vantagem: "Um braço por vez: corrige diferença entre os lados e deixa alongar mais no fim do movimento." },
+  remada_baixa_articulada: { bonus: 0, vantagem: "Mesma remada baixa, mas com anilhas: a carga sobe em passos pequenos, sem os saltos da pilha da polia." },
+  mergulho_sentado_articulado: { bonus: 0, vantagem: "O movimento da paralela com carga medida: dá pra progredir aos poucos sem depender do peso do corpo." },
+  crucifixo_inverso_maquina: { bonus: 0, vantagem: "Deltoide posterior com trajetória guiada: fácil de ir perto da falha sem roubar com as costas." },
+  rosca_scott_halter: { bonus: 0, vantagem: "Foca o bíceps perto do cotovelo, um braço por vez. Combina com uma rosca alongada na semana.", estudo: "rosca_inclinada_2025" },
+  rosca_scott_maquina: { bonus: 0, vantagem: "Foca o bíceps perto do cotovelo, com tensão guiada. Combina com uma rosca alongada na semana.", estudo: "rosca_inclinada_2025" },
   pec_deck: { bonus: 0, vantagem: "Peito isolado com trajetória guiada: fácil de ir perto da falha sem cansar o tríceps." },
 };
 

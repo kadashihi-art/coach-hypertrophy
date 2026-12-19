@@ -145,6 +145,11 @@ export function TrocarExercicioSheet({
                       <VariacaoInfo ex={a.exercicio} state={state} />
                       <span className="shrink-0 rounded-full bg-white/5 px-2 py-0.5 text-[10px] text-muted">{EQUIP[a.exercicio.equipamento]}</span>
                     </div>
+                    {a.na_academia ? (
+                      <p className="mt-1 text-[11px] font-semibold text-go" data-testid="alt-academia">
+                        ✓ Tem na sua academia
+                      </p>
+                    ) : null}
                     {a.recomendado ? (
                       <p className="mt-1 text-xs font-semibold text-accent" data-testid="alt-recomendada">
                         ★ Recomendado · {a.motivo_recomendacao}

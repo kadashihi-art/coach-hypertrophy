@@ -29,8 +29,14 @@ export const MAQUINAS_ANILHA = new Set([
   "panturrilha_leg_press",
   "panturrilha_sentado",
   "supino_reto_articulado",
+  "supino_inclinado_articulado",
   "puxada_articulada",
   "remada_apoiada_peito",
+  "remada_apoiada_articulada",
+  "remada_apoiada_articulada_unilateral",
+  "remada_baixa_articulada",
+  "mergulho_sentado_articulado",
+  "rosca_scott_maquina",
   "hip_thrust_maquina",
 ]);
 
@@ -69,6 +75,7 @@ export const AMBIGUOS: Record<string, string> = {
   remada_apoiada_peito: "Remada apoiada no peito costuma ser de anilha; pode ser de pino.",
   puxada_articulada: "Puxada articulada costuma ser de anilha; pode ser de pino.",
   hip_thrust_maquina: "Hip thrust na máquina pode ser de anilha ou de pino.",
+  rosca_scott_maquina: "Rosca Scott na máquina costuma ser articulada (anilha); pode ser de pino.",
   remada_cavalinho: "Remada cavalinho: total com a barra; algumas pessoas contam só as anilhas.",
   rosca_direta: "Rosca direta: barra reta, W ou fixa (peso da barra varia), sem ver por lado.",
 };

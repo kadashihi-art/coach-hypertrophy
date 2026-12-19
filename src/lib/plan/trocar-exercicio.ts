@@ -26,6 +26,7 @@ import type { RestricaoKey } from "@/lib/plan/restricoes";
 import { labelGrupo } from "@/lib/labels";
 import { pontosHistorico, sinalDoExercicio, textoMemoria, type FonteHistorico } from "@/lib/plan/sugestao-exercicio";
 import { bonusHipertrofia, porqueEspecifico } from "@/lib/plan/evidencia-exercicio";
+import { BONUS_ACADEMIA, inventarioAcademia } from "@/lib/catalog/academia";
 
 const EQUIP_TXT: Record<string, string> = {
   barra: "a barra",
@@ -57,6 +58,8 @@ export type AlternativaTroca = {
   recomendado?: boolean;
   /** Por que é a recomendada (texto curto). */
   motivo_recomendacao?: string | null;
+  /** Está no inventário "Minha academia" do usuário. */
+  na_academia?: boolean;
   /** Vantagem pra hipertrofia com o estudo, quando há (ex.: "Braço acima da cabeça… (Maeo et al., 2023)"). */
   ciencia?: string | null;
 };
@@ -159,23 +162,39 @@ export function listarAlternativasTroca(args: {
       Number(a.secundarios_mudam) - Number(b.secundarios_mudam),
   );
   const hist = args.historico;
-  // Pontos: estrutura (família +6, mesmos auxiliares +3) + evidência de hipertrofia + histórico.
-  // Empate mantém a ordem acima.
+  const inv = inventarioAcademia(args.perfil);
+  // Pontos: estrutura (família +6, mesmos auxiliares +3) + evidência de hipertrofia + histórico
+  // + tem na academia (+5, só com inventário). Empate mantém a ordem acima.
   const pont = base.map((a, i) => {
     const sinal = hist ? sinalDoExercicio(a.exercicio, hist) : null;
+    const naAcad = inv.has(a.exercicio.id);
     const pts =
-      (mesmaFamilia(de, a.exercicio) ? 6 : 0) + (a.secundarios_mudam ? 0 : 3) + bonusHipertrofia(a.exercicio.id) + pontosHistorico(sinal);
+      (mesmaFamilia(de, a.exercicio) ? 6 : 0) +
+      (a.secundarios_mudam ? 0 : 3) +
+      bonusHipertrofia(a.exercicio.id) +
+      pontosHistorico(sinal) +
+      (naAcad ? BONUS_ACADEMIA : 0);
     const ciencia = porqueEspecifico(a.exercicio.id);
-    return { a: { ...a, ciencia, ...(sinal ? { memoria: textoMemoria(sinal, a.exercicio) } : {}) }, pts, i, sinal };
+    return {
+      a: { ...a, ciencia, ...(naAcad ? { na_academia: true } : {}), ...(sinal ? { memoria: textoMemoria(sinal, a.exercicio) } : {}) },
+      pts,
+      i,
+      sinal,
+    };
   });
   pont.sort((x, y) => y.pts - x.pts || x.i - y.i);
   const top = pont[0];
   const feito = !!(top?.sinal?.memoria && top.sinal.memoria.sessoes > 0 && !top.sinal.dor_em && !top.sinal.travado);
   // Sem histórico decidindo: recomenda pela ciência quando a vantagem é clara (bônus alto) e sem dor.
   const pelaCiencia = !feito && !!top && bonusHipertrofia(top.a.exercicio.id) >= 6 && !top.sinal?.dor_em;
+  // Sem histórico nem ciência decidindo: recomenda o que tem na sua academia.
+  const pelaAcademia = !feito && !pelaCiencia && !!top?.a.na_academia && !top.sinal?.dor_em;
   return pont.map((p, idx) => {
     if (idx === 0 && pelaCiencia) {
       return { ...p.a, recomendado: true, motivo_recomendacao: "Melhor opção pra hipertrofia nos estudos." };
+    }
+    if (idx === 0 && pelaAcademia) {
+      return { ...p.a, recomendado: true, motivo_recomendacao: "Tem na sua academia e trabalha o mesmo músculo." };
     }
     if (idx !== 0 || !feito) return p.a;
     const tend = p.sinal?.memoria?.tendencia_pct ?? null;

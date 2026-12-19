@@ -30,6 +30,12 @@ export const PerfilSchema = z.object({
   minutos_por_sessao: z.number().int().min(20).max(180),
   cardio_min_semana: z.number().int().min(0).default(0),
   equipamentos: z.array(EquipamentoSchema).default([]),
+  /**
+   * Minha academia: ids do catálogo (máquinas, polias, bancos) que existem na academia do usuário.
+   * Só ordena e marca as sugestões de troca/reposição ("tem na sua academia"); não filtra nada
+   * e não muda o plano. Ausente/vazio = igual a antes.
+   */
+  maquinas_academia: z.array(z.string()).max(400).optional(),
   restricoes: z.array(z.string()).default([]),
   objetivo: ObjetivoSchema.default("hipertrofia"),
   /** Estilo de split escolhido pelo usuário (auto = motor decide). */
