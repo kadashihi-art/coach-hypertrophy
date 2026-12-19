@@ -31,6 +31,8 @@ export const MAQUINAS_ANILHA = new Set([
   "supino_reto_articulado",
   "supino_inclinado_articulado",
   "puxada_articulada",
+  "puxada_articulada_unilateral",
+  "supino_declinado_articulado",
   "remada_apoiada_peito",
   "remada_apoiada_articulada",
   "remada_apoiada_articulada_unilateral",

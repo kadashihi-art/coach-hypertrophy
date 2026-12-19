@@ -116,6 +116,8 @@ export const MERITO: Partial<Record<string, Merito>> = {
   rdl_halteres: { bonus: 0, vantagem: "Posterior e glúteo alongados no quadril: complementa a flexora, que trabalha no joelho." },
   elevacao_lateral_cabo: { bonus: 0, vantagem: "O cabo mantém tensão no deltoide lateral também embaixo, onde o halter alivia." },
   crucifixo_cabo: { bonus: 0, vantagem: "Peito trabalhado aberto (alongado), com tensão do começo ao fim." },
+  supino_declinado_articulado: { bonus: 0, vantagem: "Declinado dá ênfase à parte de baixo do peito e costuma pedir menos do ombro; cada braço empurra sozinho." },
+  puxada_articulada_unilateral: { bonus: 0, vantagem: "Um braço por vez: corrige diferença entre os lados e deixa o dorsal alongar mais em cima." },
   supino_inclinado_articulado: { bonus: 3, vantagem: "Inclinado trabalha mais a parte de cima do peito; com anilhas, cada braço empurra sozinho e a carga sobe em passos pequenos.", estudo: "chaves_inclinado" },
   supino_inclinado_multi_press: { bonus: 3, vantagem: "Inclinado trabalha mais a parte de cima do peito, com trajetória guiada.", estudo: "chaves_inclinado" },
   remada_vertical_neutra: { bonus: 0, vantagem: "Pegada neutra, cotovelos perto do corpo: puxa mais o dorsal, e o peito apoiado tira a lombar da jogada." },

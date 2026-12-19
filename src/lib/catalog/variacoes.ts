@@ -38,6 +38,7 @@ const DEFS: Def[] = [
   { id: "crossover_polia_alta", base: "crucifixo_cabo", nome: "Crossover polia alta", variacao: "polia alta" },
   { id: "crossover_polia_baixa", base: "crucifixo_cabo", nome: "Crossover polia baixa", variacao: "polia baixa" },
   // Multi press (uma máquina de pino, encosto regulável: reto, inclinado ou ombro)
+  { id: "supino_declinado_articulado", base: "supino_maquina", nome: "Supino declinado articulado (sentado, com anilhas)", variacao: "declinado articulado, com anilhas" },
   { id: "supino_multi_press", base: "supino_maquina", nome: "Supino reto na multi press", variacao: "multi press" },
   { id: "supino_inclinado_articulado", base: "supino_inclinado_maquina", nome: "Supino inclinado articulado (deitado, com anilhas)", variacao: "articulado deitado, com anilhas" },
   { id: "supino_inclinado_multi_press", base: "supino_inclinado_maquina", nome: "Supino inclinado na multi press", variacao: "multi press" },
@@ -52,6 +53,7 @@ const DEFS: Def[] = [
   { id: "remada_apoiada_articulada", base: "remada_apoiada_peito", nome: "Remada articulada apoiada no peito", variacao: "articulada com anilhas" },
   { id: "remada_apoiada_articulada_unilateral", base: "remada_apoiada_peito", nome: "Remada articulada apoiada unilateral", variacao: "articulada, um braço por vez", unilateral: true },
   { id: "remada_baixa_articulada", base: "remada_cabo", nome: "Remada baixa articulada (com anilhas)", variacao: "articulada com anilhas", equipamento: "maquina" },
+  { id: "puxada_articulada_unilateral", base: "puxada_articulada", nome: "Puxada articulada unilateral", variacao: "um braço por vez", unilateral: true },
   { id: "puxada_unilateral_cabo", base: "puxada_frontal", nome: "Puxada unilateral no cabo", variacao: "unilateral", unilateral: true },
   // Ombros
   { id: "desenvolvimento_smith", base: "desenvolvimento_maquina", nome: "Desenvolvimento no Smith", variacao: "Smith" },

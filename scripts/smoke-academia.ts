@@ -17,6 +17,8 @@ const novas: [string, string, string][] = [
   ["supino_multi_press", "supino_maquina", "peito"],
   ["supino_inclinado_multi_press", "supino_inclinado_maquina", "peito"],
   ["supino_inclinado_articulado", "supino_inclinado_maquina", "peito"],
+  ["supino_declinado_articulado", "supino_maquina", "peito"],
+  ["puxada_articulada_unilateral", "puxada_articulada", "costas"],
   ["desenvolvimento_multi_press", "desenvolvimento_maquina", "ombros"],
   ["crucifixo_inverso_maquina", "crucifixo_inverso", "ombros"],
   ["remada_vertical_neutra", "remada_maquina", "costas"],
@@ -39,7 +41,7 @@ ok(ex("remada_apoiada_articulada_unilateral")!.unilateral === true && ex("rosca_
 ok(new Set(C.map((e) => e.id)).size === C.length, "ids únicos no catálogo");
 
 // 2) Tipo de carga: anilha = total; pino = pilha
-for (const id of ["supino_reto_articulado", "supino_inclinado_articulado", "remada_apoiada_articulada", "remada_baixa_articulada", "mergulho_sentado_articulado", "rosca_scott_maquina"]) {
+for (const id of ["supino_reto_articulado", "supino_inclinado_articulado", "supino_declinado_articulado", "puxada_articulada_unilateral", "remada_apoiada_articulada", "remada_baixa_articulada", "mergulho_sentado_articulado", "rosca_scott_maquina"]) {
   ok(tipoCarga(ex(id)!) === "anilhas_total", `${id}: carga total de anilhas`);
 }
 for (const id of ["supino_multi_press", "remada_vertical_neutra", "crucifixo_inverso_maquina"]) {
