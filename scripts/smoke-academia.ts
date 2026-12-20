@@ -108,7 +108,8 @@ const blocoCom = exercicioParaBloco(st({ ...perfil, maquinas_academia: ["crucifi
 console.log(`  bloco ombros: sem inventário ${blocoSem?.id}, com crucifixo inverso no peck deck ${blocoCom?.id}`);
 ok(blocoCom?.id === "crucifixo_inverso_maquina", "bloco de ombros usa o crucifixo inverso no peck deck quando ele está na academia");
 const blocoBase = exercicioParaBloco(st({ ...perfil, maquinas_academia: ["crucifixo_inverso", "crucifixo_inverso_maquina"] }), "ombros", [], "2026-12-10");
-ok(blocoBase?.id === "crucifixo_inverso", "com a base marcada também, fica a base");
+// Com as duas marcadas, fica a mais estável e fácil de progredir (peck deck), não a de halter.
+ok(blocoBase?.id === "crucifixo_inverso_maquina", "com a base marcada também, fica a versão de máquina (mais estável)");
 
 // Peito: inventário com articulado faz ele subir na troca do inclinado
 const incl = listarAlternativasTroca({ exercicioId: "supino_inclinado_halteres", catalog: C, perfil: { ...perfil, maquinas_academia: ["supino_inclinado_articulado"] } });

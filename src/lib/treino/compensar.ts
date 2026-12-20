@@ -26,6 +26,7 @@ import { ocorrenciasDoMusculo } from "@/lib/inteligencia/volume-autorregulado";
 import { inicioDaSemana, fimDaSemana } from "@/lib/cardio";
 import { agendaEfetiva } from "@/lib/plan/pendente";
 import { ESTUDOS, MERITO, bonusHipertrofia, type Estudo } from "@/lib/plan/evidencia-exercicio";
+import { pontosQualidade } from "@/lib/plan/qualidade-exercicio";
 import { permitido } from "@/lib/plan/trocar-exercicio";
 import { inventarioAcademia } from "@/lib/catalog/academia";
 import { pontosHistorico, sinalDoExercicio } from "@/lib/plan/sugestao-exercicio";
@@ -107,34 +108,31 @@ export function treinoParaBloco(state: AppState, grupo: GrupoMuscular, hoje: str
 
 /**
  * Melhor isolador do músculo para o bloco: o que ficou de fora (se for isolador), depois a nota
- * de evidência, o histórico (já fez, sem dor recente), máquina/cabo (fácil ir perto da falha) e
- * o que tem na academia do usuário (o exercício ou uma variação dele no inventário).
+ * de evidência, o histórico (já fez, sem dor recente), a qualidade prática (estável e fácil de
+ * progredir carga, ver qualidade-exercicio.ts) e o que tem na academia do usuário (o exercício
+ * ou a variação marcada no inventário, que concorre como ela é).
  * Sem isolador permitido, aceita composto com pontuação menor.
  */
 export function exercicioParaBloco(state: AppState, grupo: GrupoMuscular, naoFeitos: string[], hoje: string, evitar: string[] = []): Exercicio | null {
   const fonte = { registros: state.registros, estados: state.estados, hojeIso: hoje };
-  const cands = state.exercicios.filter(
-    (e) => e.grupo_primario === grupo && !e.base_id && !evitar.includes(e.id) && permitido(e, state.perfil),
-  );
   const inv = inventarioAcademia(state.perfil);
-  const naAcad = (e: Exercicio) =>
-    inv.size > 0 && state.exercicios.some((x) => (x.id === e.id || x.base_id === e.id) && inv.has(x.id));
+  // Base de cada família + as variações marcadas em "Minha academia" (avaliadas pelo que a pessoa vai usar de fato).
+  const cands = state.exercicios.filter(
+    (e) =>
+      e.grupo_primario === grupo &&
+      (!e.base_id || inv.has(e.id)) &&
+      !evitar.includes(e.id) &&
+      permitido(e, state.perfil),
+  );
   const nota = (e: Exercicio) =>
     (e.composto ? -15 : 0) +
-    (naAcad(e) ? 4 : 0) +
+    (inv.has(e.id) ? 4 : 0) +
     (naoFeitos.includes(e.id) && !e.composto ? 20 : 0) +
     bonusHipertrofia(e.id) +
     pontosHistorico(sinalDoExercicio(e, fonte)) +
-    (e.equipamento === "maquina" || e.equipamento === "cabo" ? 2 : 0);
-  const melhor = [...cands].sort((a, b) => nota(b) - nota(a) || a.id.localeCompare(b.id))[0] ?? null;
-  // Tem a versão de máquina na academia (e não a base)? Prescreve a versão que a pessoa tem.
-  if (melhor && inv.size > 0 && !inv.has(melhor.id)) {
-    const versao = state.exercicios.find(
-      (x) => x.base_id === melhor.id && inv.has(x.id) && !evitar.includes(x.id) && permitido(x, state.perfil),
-    );
-    if (versao) return versao;
-  }
-  return melhor;
+    // Estável e fácil de progredir carga (mesma régua do gerador e da troca).
+    pontosQualidade(e, state.perfil?.experiencia);
+  return [...cands].sort((a, b) => nota(b) - nota(a) || a.id.localeCompare(b.id))[0] ?? null;
 }
 
 /** Opções para compensar a falta de um músculo, com a recomendada marcada. */

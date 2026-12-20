@@ -21,6 +21,7 @@ import { useClientValue } from "@/lib/use-client-value";
 import { faixaVolume, VOLUME_MAX } from "@/lib/domain";
 import { narrarCargaPrescricao } from "@/lib/llm/coach";
 import { TrocarExercicioSheet } from "@/components/TrocarExercicioSheet";
+import { TrocasSugeridas } from "@/components/TrocasSugeridas";
 import { EditarTreinoSheet } from "@/components/EditarTreinoSheet";
 import { edicaoDa, podeDesfazer, podeVoltarAoCoach, sessaoEditavel } from "@/lib/plan/editar-treino";
 import { podeDesfazerCorrecao, sessaoCorrigivel } from "@/lib/plan/corrigir-concluida";
@@ -46,6 +47,7 @@ export default function PlanoPage() {
   const [banner, setBanner] = useState(false);
   const [barsOn, setBarsOn] = useState(false);
   const [trocar, setTrocar] = useState<string | null>(null);
+  const [trocarPara, setTrocarPara] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   // Treinos fechados: abre um por vez ao tocar (null = só o próximo aberto).
   const [abertos, setAbertos] = useState<string[] | null>(null);
@@ -110,7 +112,16 @@ export default function PlanoPage() {
         </div>
       ) : null}
       {trocar ? (
-        <TrocarExercicioSheet deId={trocar} onClose={() => setTrocar(null)} onTrocado={setAviso} />
+        <TrocarExercicioSheet
+          key={`${trocar}>${trocarPara ?? ""}`}
+          deId={trocar}
+          paraId={trocarPara}
+          onClose={() => {
+            setTrocar(null);
+            setTrocarPara(null);
+          }}
+          onTrocado={setAviso}
+        />
       ) : null}
       {editar ? (
         <EditarTreinoSheet sessaoId={editar} onClose={() => setEditar(null)} onSalvo={setAviso} />
@@ -242,6 +253,14 @@ export default function PlanoPage() {
           })}
         </div>
       ) : null}
+
+      <TrocasSugeridas
+        hojeIso={hojePlano}
+        onVer={(de, para) => {
+          setTrocar(de);
+          setTrocarPara(para);
+        }}
+      />
 
       <SectionTitle title={`Treinos · ${sessoes.length} por semana`} />
       <div className="motion-stagger space-y-3">

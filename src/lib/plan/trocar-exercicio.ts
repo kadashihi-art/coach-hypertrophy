@@ -27,6 +27,7 @@ import { labelGrupo } from "@/lib/labels";
 import { pontosHistorico, sinalDoExercicio, textoMemoria, type FonteHistorico } from "@/lib/plan/sugestao-exercicio";
 import { bonusHipertrofia, porqueEspecifico } from "@/lib/plan/evidencia-exercicio";
 import { BONUS_ACADEMIA, inventarioAcademia } from "@/lib/catalog/academia";
+import { pontosQualidade, qualidadeExercicio, vantagemPratica } from "@/lib/plan/qualidade-exercicio";
 
 const EQUIP_TXT: Record<string, string> = {
   barra: "a barra",
@@ -62,6 +63,8 @@ export type AlternativaTroca = {
   na_academia?: boolean;
   /** Vantagem pra hipertrofia com o estudo, quando há (ex.: "Braço acima da cabeça… (Maeo et al., 2023)"). */
   ciencia?: string | null;
+  /** O que ela tem de melhor que a atual em estabilidade e progressão de carga (ver qualidade-exercicio.ts). */
+  vantagem?: string | null;
 };
 
 export type PreviaTroca = {
@@ -163,8 +166,11 @@ export function listarAlternativasTroca(args: {
   );
   const hist = args.historico;
   const inv = inventarioAcademia(args.perfil);
-  // Pontos: estrutura (família +6, mesmos auxiliares +3) + evidência de hipertrofia + histórico
-  // + tem na academia (+5, só com inventário). Empate mantém a ordem acima.
+  const nivel = args.perfil?.experiencia;
+  const notaDe = qualidadeExercicio(de, nivel).nota;
+  // Pontos: estrutura (família +6, mesmos auxiliares +3) + evidência de hipertrofia + 2 × qualidade
+  // prática (estabilidade + progressão de carga) + histórico + tem na academia (+5, só com inventário).
+  // Empate mantém a ordem acima.
   const pont = base.map((a, i) => {
     const sinal = hist ? sinalDoExercicio(a.exercicio, hist) : null;
     const naAcad = inv.has(a.exercicio.id);
@@ -172,11 +178,13 @@ export function listarAlternativasTroca(args: {
       (mesmaFamilia(de, a.exercicio) ? 6 : 0) +
       (a.secundarios_mudam ? 0 : 3) +
       bonusHipertrofia(a.exercicio.id) +
+      pontosQualidade(a.exercicio, nivel) +
       pontosHistorico(sinal) +
       (naAcad ? BONUS_ACADEMIA : 0);
     const ciencia = porqueEspecifico(a.exercicio.id);
+    const vantagem = vantagemPratica(de, a.exercicio, nivel);
     return {
-      a: { ...a, ciencia, ...(naAcad ? { na_academia: true } : {}), ...(sinal ? { memoria: textoMemoria(sinal, a.exercicio) } : {}) },
+      a: { ...a, ciencia, vantagem, ...(naAcad ? { na_academia: true } : {}), ...(sinal ? { memoria: textoMemoria(sinal, a.exercicio) } : {}) },
       pts,
       i,
       sinal,
@@ -187,11 +195,19 @@ export function listarAlternativasTroca(args: {
   const feito = !!(top?.sinal?.memoria && top.sinal.memoria.sessoes > 0 && !top.sinal.dor_em && !top.sinal.travado);
   // Sem histórico decidindo: recomenda pela ciência quando a vantagem é clara (bônus alto) e sem dor.
   const pelaCiencia = !feito && !!top && bonusHipertrofia(top.a.exercicio.id) >= 6 && !top.sinal?.dor_em;
-  // Sem histórico nem ciência decidindo: recomenda o que tem na sua academia.
-  const pelaAcademia = !feito && !pelaCiencia && !!top?.a.na_academia && !top.sinal?.dor_em;
+  // Sem histórico nem ciência decidindo: recomenda pela qualidade prática quando ganha claramente
+  // da atual (mais estável e/ou carga que sobe em passos menores).
+  const pelaQualidade =
+    !feito && !pelaCiencia && !!top && !top.sinal?.dor_em && qualidadeExercicio(top.a.exercicio, nivel).nota - notaDe >= 2;
+  // Senão: recomenda o que tem na sua academia.
+  const pelaAcademia = !feito && !pelaCiencia && !pelaQualidade && !!top?.a.na_academia && !top.sinal?.dor_em;
   return pont.map((p, idx) => {
     if (idx === 0 && pelaCiencia) {
       return { ...p.a, recomendado: true, motivo_recomendacao: "Melhor opção pra hipertrofia nos estudos." };
+    }
+    if (idx === 0 && pelaQualidade) {
+      const porque = p.a.vantagem ?? "Mais estável e mais fácil de progredir carga.";
+      return { ...p.a, recomendado: true, motivo_recomendacao: `${p.a.na_academia ? "Tem na sua academia. " : ""}${porque}` };
     }
     if (idx === 0 && pelaAcademia) {
       return { ...p.a, recomendado: true, motivo_recomendacao: "Tem na sua academia e trabalha o mesmo músculo." };

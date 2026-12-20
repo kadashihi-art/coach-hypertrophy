@@ -5,8 +5,10 @@ Código:
 - `src/lib/plan/cobertura-exercicios.ts`: aplica a cobertura no plano gerado.
 - `src/lib/plan/gerar-plano.ts`: soma a nota no ranking do slot e roda a cobertura antes do equilíbrio de volume.
 - `src/lib/plan/trocar-exercicio.ts`: a troca também ranqueia pela nota e mostra a ciência.
+- `src/lib/plan/qualidade-exercicio.ts`: qualidade prática (estabilidade + progressão de carga).
+- `src/lib/plan/sugerir-trocas.ts`: card "Trocas que eu sugiro" no Plano.
 
-Smoke: `smoke:selecao-exercicios`.
+Smoke: `smoke:selecao-exercicios`, `smoke:qualidade-exercicio`.
 
 ## Estudos (conferidos na fonte)
 | Estudo | Achado usado no app |
@@ -28,9 +30,40 @@ Smoke: `smoke:selecao-exercicios`.
 Sem fonte conferida, o app não cita estudo: o exercício recebe só a explicação geral do tipo (composto ou isolador).
 
 ## Nota por exercício
-Bônus de 0 a 12 pontos somado ao ranking do slot (as listas de preferência continuam valendo).
+Bônus de 0 a 12 pontos somado ao ranking do slot.
 Exemplos: tríceps overhead +12, flexora sentada +12, extensora +6, rosca inclinada +6, panturrilha em pé +4, supino inclinado +3.
 Efeito direto: a flexora sentada passa na frente da deitada.
+
+## Qualidade prática (desde 12/2026, todos os níveis)
+O app não fica preso ao exercício "convencional". Ranking do slot = evidência (acima)
++ 2 × qualidade + academia (+5) + histórico. A lista `prefer` do slot só define o alvo
+(músculo e composto/isolador do 1º item) e desempata (até +3).
+
+Qualidade = estabilidade + progressão de carga (faixa ≈ −4 a +5,5):
+| Estabilidade | pts | Progressão de carga | pts |
+| --- | --- | --- | --- |
+| Máquina | 3 | Anilhas (articulada, leg press) | 2 |
+| Smith / cabo | 2 | Barra / Smith | 2 |
+| Peso livre com corpo apoiado (banco) | 1 | Pilha, composto | 1 |
+| Peso livre | 0 | Pilha, isolador / halter, composto | 0 / 1 |
+| Exige equilíbrio (agachamento livre, remada curvada, búlgaro) / elástico | −1 | Halter num isolador | −1 |
+| | | Kettlebell / peso do corpo / elástico | −2 / −2 (−1 com carga extra) / −3 |
+
+No iniciante a estabilidade positiva pesa 1,5×.
+Por quê: máquina e peso livre dão hipertrofia parecida (Haugen et al., 2023); a estabilidade
+não "faz crescer mais" sozinha, mas deixa a série acabar pelo músculo, perto da falha, com a
+mesma execução semana a semana, e saltos de carga pequenos deixam a progressão aparecer.
+
+Variedade: num mesmo plano, cada uso do exercício em outro treino de tipo diferente tira 2 pontos
+(Upper A × Upper B), para alternar entre opções de qualidade parecida (ex.: panturrilha em pé
+e sentada). Repetição do mesmo treino (Upper A2) não é penalizada: repetir ajuda a progredir.
+Restrição que uma regra de cobertura evita (ex.: braço acima da cabeça com dor no ombro)
+anula a evidência e tira 20 pontos.
+
+Onde mais vale a mesma régua: troca de exercício (ranking, texto "Na prática: …" e
+recomendação pela qualidade quando a nota sobe ≥ 2), bloco de compensação (`compensar.ts`) e
+"Trocas que eu sugiro" (ganho ≥ 4; não mexe no que vem evoluindo ≥ 2% em 3+ sessões, nem
+sugere exercício com dor recente; "Agora não" guarda o par em `trocas_dispensadas`).
 
 ## Cobertura por músculo na semana
 | Regra | Pede | Como resolve |

@@ -103,5 +103,7 @@ export const AppStateSchema = z.object({
   feedbacks_musculo: z.array(FeedbackMusculoSchema).optional(),
   /** Como compensar a falta de cada músculo na semana (escolha do app ou do usuário). */
   compensacoes: z.array(CompensacaoSchema).optional(),
+  /** "Trocas que eu sugiro" dispensadas ("de>para"): não aparecem de novo. */
+  trocas_dispensadas: z.array(z.string()).max(400).optional(),
 });
 export type AppState = z.infer<typeof AppStateSchema>;
