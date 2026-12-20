@@ -84,10 +84,10 @@ ok(!comVazio.some((a) => a.recomendado), "sem histórico, nada vem marcado como 
   const base = usados();
   const igual = usados(new Map());
   ok([...base].sort().join() === [...igual].sort().join(), "histórico vazio não muda o plano");
-  // Leg press não entra no plano padrão (o slot prefere o agachamento livre); quem já faz leg press e
-  // evolui nele recebe o leg press ao refazer. O 1º preferido de cada slot só perde com diferença real.
-  const alvo = CATALOG_EXERCICIOS.find((e) => e.id === "leg_press")!;
-  ok(!base.has(alvo.id), "leg press fora do plano padrão");
+  // Agachamento com barra não entra no plano padrão (desde 12/2026 ganha o mais estável: hack/leg press);
+  // quem já faz agachamento e evolui nele recebe o agachamento ao refazer: o que funciona fica.
+  const alvo = CATALOG_EXERCICIOS.find((e) => e.id === "agachamento_barra")!;
+  ok(!base.has(alvo.id), "agachamento com barra fora do plano padrão");
   const regs = historico(alvo.id, 4, 50, 2.5);
   const pts = pontosHistoricoPorExercicio(CATALOG_EXERCICIOS, fonte(regs));
   ok((pts.get(alvo.id) ?? 0) > 0, `${alvo.id} ganha pontos (${pts.get(alvo.id)})`);

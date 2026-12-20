@@ -24,16 +24,19 @@ const EQUIP: Record<string, string> = {
 /** Sheet "Trocar exercício": escolhe → prévia → Confirmar troca. Nada é salvo antes de confirmar. */
 export function TrocarExercicioSheet({
   deId: deInicial,
+  paraId: paraInicial = null,
   onClose,
   onTrocado,
 }: {
   deId: string | null;
+  /** Já abre na prévia desta troca (ex.: "Trocas que eu sugiro"). */
+  paraId?: string | null;
   onClose: () => void;
   onTrocado?: (msg: string) => void;
 }) {
   const { state, trocarExercicio } = useApp();
   const [deId, setDeId] = useState<string | null>(deInicial);
-  const [paraId, setParaId] = useState<string | null>(null);
+  const [paraId, setParaId] = useState<string | null>(paraInicial);
   const [llm, setLlm] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<string | null>(null);
 
@@ -43,19 +46,23 @@ export function TrocarExercicioSheet({
   }, []);
 
   const de = state.exercicios.find((e) => e.id === deId) ?? null;
-  const alternativas = useMemo(
-    () =>
-      deId
-        ? listarAlternativasTroca({
-            exercicioId: deId,
-            catalog: state.exercicios,
-            perfil: state.perfil,
-            excluir: idsNasSessoesDe(state, deId),
-            historico: { registros: state.registros, estados: state.estados, hojeIso: new Date().toISOString() },
-          })
-        : [],
-    [deId, state],
-  );
+  const alternativas = useMemo(() => {
+    if (!deId) return [];
+    const lista = listarAlternativasTroca({
+      exercicioId: deId,
+      catalog: state.exercicios,
+      perfil: state.perfil,
+      excluir: idsNasSessoesDe(state, deId),
+      historico: { registros: state.registros, estados: state.estados, hojeIso: new Date().toISOString() },
+    });
+    // Veio de "Trocas que eu sugiro": a sugerida fica no topo, pra lista bater com o card.
+    const sugerida = deId === deInicial && paraInicial ? lista.find((a) => a.exercicio.id === paraInicial) : null;
+    if (!sugerida) return lista;
+    return [
+      { ...sugerida, recomendado: true, motivo_recomendacao: `Sugerida no seu plano. ${sugerida.vantagem ?? ""}`.trim() },
+      ...lista.filter((a) => a !== sugerida).map((a) => ({ ...a, recomendado: false, motivo_recomendacao: null })),
+    ];
+  }, [deId, state, deInicial, paraInicial]);
   const previa = useMemo(() => (deId && paraId ? previaTroca(state, deId, paraId) : null), [deId, paraId, state]);
 
   // Explicação da IA (opcional, só texto). Se falhar, fica a explicação por regra.
@@ -159,6 +166,11 @@ export function TrocarExercicioSheet({
                     {a.ciencia ? (
                       <p className="mt-1 text-xs leading-relaxed text-bone-50/80" data-testid="alt-ciencia">
                         Ciência: {a.ciencia}
+                      </p>
+                    ) : null}
+                    {a.vantagem && !a.motivo_recomendacao?.includes(a.vantagem) ? (
+                      <p className="mt-1 text-xs leading-relaxed text-bone-50/80" data-testid="alt-vantagem">
+                        Na prática: {a.vantagem}
                       </p>
                     ) : null}
                     {a.memoria ? (

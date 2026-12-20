@@ -83,6 +83,7 @@ import {
   type AdaptacaoAoVivo,
 } from "@/lib/engine/adaptacao-ao-vivo";
 import { aplicarTroca } from "@/lib/plan/trocar-exercicio";
+import { dispensarTroca } from "@/lib/plan/sugerir-trocas";
 import {
   aplicarEdicao,
   desfazerEdicao,
@@ -176,6 +177,8 @@ type Ctx = {
   desmarcarFeitoDia: (sessaoId: string) => void;
   /** Troca permanente de exercício no plano (só após "Confirmar troca"). */
   trocarExercicio: (deId: string, paraId: string) => boolean;
+  /** "Agora não" numa troca sugerida: não sugere esse par de novo. */
+  dispensarTrocaSugerida: (deId: string, paraId: string) => void;
   /** Editar treino: só após "Confirmar". */
   editarSessao: (r: Rascunho) => { ok: boolean; erro?: string };
   desfazerEdicaoSessao: (sessaoId: string) => { ok: boolean; erro?: string };
@@ -1257,6 +1260,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return true;
   }, [state]);
 
+  const dispensarTrocaSugerida = useCallback((deId: string, paraId: string) => {
+    setState((s) => dispensarTroca(s, deId, paraId));
+  }, []);
+
   const editarSessao = useCallback((r: Rascunho) => {
     const res = aplicarEdicao(state, r);
     if (!res.ok) return { ok: false, erro: res.erro };
@@ -1349,6 +1356,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       registrarFeitoDia,
       desmarcarFeitoDia,
       trocarExercicio,
+      dispensarTrocaSugerida,
       editarSessao,
       desfazerEdicaoSessao,
       corrigirSessaoConcluida,
@@ -1390,6 +1398,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       registrarFeitoDia,
       desmarcarFeitoDia,
       trocarExercicio,
+      dispensarTrocaSugerida,
       editarSessao,
       desfazerEdicaoSessao,
       corrigirSessaoConcluida,

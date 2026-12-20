@@ -9,6 +9,7 @@ import type {
   Equipamento,
   EstadoExercicio,
   Exercicio,
+  Experiencia,
   GrupoMuscular,
   Objetivo,
   Padrao,
@@ -25,7 +26,9 @@ import { dividirSemanasDoPlano, SEMANAS_MESOCICLO } from "./semanas";
 import { derivarRacional } from "./racional";
 import { findAlt } from "./alternativa";
 import { garantirCobertura } from "./cobertura-exercicios";
-import { bonusHipertrofia } from "./evidencia-exercicio";
+import { bonusHipertrofia, ESTUDOS, MERITO, refCurta, REGRAS_COBERTURA } from "./evidencia-exercicio";
+import { pontosQualidade } from "./qualidade-exercicio";
+import { BONUS_ACADEMIA } from "@/lib/catalog/academia";
 import { GRUPOS_OPCIONAIS, incrementoCargaKg, type GrupoOpcional } from "@/lib/domain";
 import { GRUPO_LABEL } from "@/lib/labels";
 import { PARQ_BLOQUEIO_MSG, parqBloqueiaPrescricao } from "./parq";
@@ -446,35 +449,56 @@ function opcionaisPendentes(perfil: Perfil, tpl: SessaoTemplate, feitos: Set<str
   return out;
 }
 
+/** Contexto de escolha: histórico (ao refazer), nível (pesa a estabilidade) e aparelhos da academia. */
+export type ContextoEscolha = {
+  historico?: Map<string, number>;
+  nivel?: Experiencia;
+  /** Minha academia (perfil.maquinas_academia): sobe no ranking e libera as variações marcadas. */
+  academia?: Set<string>;
+  /** Quantas vezes cada exercício já entrou nesta fase do plano: −2 por vez, pra variar entre opções parecidas. */
+  jaNoPlano?: Map<string, number>;
+};
+
+/** Penalidade por repetir o mesmo exercício em outros treinos da fase (só desempata opções parecidas). */
+const PENALIDADE_REPETICAO = 2;
+
+/** Bônus da posição na lista `prefer` do slot: só desempate (0–3), não decide mais sozinho. */
+function bonusPrefer(slot: Slot, id: string): number {
+  const idx = slot.prefer?.indexOf(id) ?? -1;
+  return idx >= 0 ? Math.max(0, 3 - idx * 0.5) : 0;
+}
+
+/**
+ * Nota do exercício para o slot. Desde 12/2026 quem decide é a qualidade, não a lista fixa:
+ * evidência de hipertrofia (MERITO) + 2 × qualidade prática (estabilidade + progressão de carga,
+ * ver qualidade-exercicio.ts) + academia + histórico. A lista `prefer` do slot só define o alvo
+ * (músculo e composto/isolador do primeiro item) e desempata.
+ */
 function scoreExercise(
   ex: Exercicio,
   slot: Slot,
+  catalog: Exercicio[],
   equips: Set<string>,
   restr: Set<RestricaoKey>,
   used: Set<string>,
-  historico?: Map<string, number>,
+  ctx: ContextoEscolha = {},
 ): number {
   if (used.has(ex.id)) return -1000;
   if (!exerciseAllowed(ex, equips, restr)) return -1000;
   if (ex.padrao !== slot.padrao) return -1000;
   if (patternBlocked(ex.padrao, restr)) return -1000;
 
-  let score = 10;
-  if (slot.prefer) {
-    const idx = slot.prefer.indexOf(ex.id);
-    if (idx >= 0) score += 50 - idx * 5;
+  let score = 30;
+  score += bonusPrefer(slot, ex.id);
+  // Alvo do slot: músculo e tipo (composto/isolador) do primeiro preferido. Outro músculo só como reserva.
+  const alvo = slot.prefer?.map((id) => catalog.find((e) => e.id === id)).find(Boolean) ?? null;
+  if (alvo && ex.grupo_primario !== alvo.grupo_primario) score -= 15;
+  const composto = slot.composto ?? alvo?.composto;
+  if (composto != null) score += ex.composto === composto ? 5 : -8;
+  if (slot.preferEquip) {
+    const ei = slot.preferEquip.indexOf(ex.equipamento);
+    if (ei >= 0) score += slot.preferEquip.length - ei;
   }
-  if (slot.composto != null) {
-    if (ex.composto === slot.composto) score += 5;
-  }
-  // Equipment preference order
-  const prefOrder: Equipamento[] = slot.preferEquip ?? [
-    "maquina",
-    "halteres",
-    "cabo",
-    "barra",
-    "peso_corporal",
-  ];
   if (restr.has("punho")) {
     // prefer máquina/cabo over barra
     if (ex.equipamento === "maquina" || ex.equipamento === "cabo") score += 15;
@@ -487,14 +511,20 @@ function scoreExercise(
   if (restr.has("lombar") && ex.id === "leg_press") score += 15;
   if (restr.has("joelho") && (ex.id === "leg_press" || ex.id === "cadeira_extensora")) score += 20;
 
-  const ei = prefOrder.indexOf(ex.equipamento);
-  if (ei >= 0) score += (prefOrder.length - ei);
-
   // Evidência de hipertrofia (ex.: músculo treinado alongado). Ver evidencia-exercicio.ts.
-  score += bonusHipertrofia(ex.id);
+  // Com restrição que a regra evita (ex.: braço acima da cabeça com dor no ombro), a vantagem não vale e o exercício desce.
+  const evitadoPelaRestricao = REGRAS_COBERTURA.some((r) => r.naoCom?.some((k) => restr.has(k)) && r.cumpre(ex));
+  score += evitadoPelaRestricao ? -20 : bonusHipertrofia(ex.id);
+  // Estável e fácil de progredir carga sobe; instável/saltos grandes desce. Ver qualidade-exercicio.ts.
+  score += pontosQualidade(ex, ctx.nivel);
+  // Tem na academia do usuário.
+  if (ctx.academia?.has(ex.id)) score += BONUS_ACADEMIA;
+
+  // Já está em outro treino da fase: desce um pouco (variar ângulo quando a qualidade é parecida).
+  score -= PENALIDADE_REPETICAO * (ctx.jaNoPlano?.get(ex.id) ?? 0);
 
   // Histórico (só ao refazer o plano): já fez e evolui sobe; travado desce; dor recente afunda.
-  score += historico?.get(ex.id) ?? 0;
+  score += ctx.historico?.get(ex.id) ?? 0;
 
   return score;
 }
@@ -515,8 +545,14 @@ function pickForSlot(
   equips: Set<string>,
   restr: Set<RestricaoKey>,
   used: Set<string>,
-  historico?: Map<string, number>,
+  ctx: ContextoEscolha = {},
 ): Exercicio | null {
+  // Família já no treino (base ou variação) não entra de novo com outro nome.
+  const familia = (e: Pick<Exercicio, "id" | "base_id">) => e.base_id ?? e.id;
+  const famUsadas = new Set([...used].map((id) => {
+    const e = catalog.find((x) => x.id === id);
+    return e ? familia(e) : id;
+  }));
   const tryPadroes: Padrao[] = [slot.padrao, ...(FALLBACK_PADROES[slot.padrao] ?? [])];
   for (const padrao of tryPadroes) {
     if (patternBlocked(padrao, restr)) continue;
@@ -524,8 +560,10 @@ function pickForSlot(
     let best: Exercicio | null = null;
     let bestScore = 0;
     for (const ex of catalog) {
-      if (ex.base_id) continue; // variações só entram por escolha do usuário
-      const s = scoreExercise(ex, trySlot, equips, restr, used, historico);
+      // variações só entram por escolha do usuário: marcadas em "Minha academia"
+      if (ex.base_id && !ctx.academia?.has(ex.id)) continue;
+      if (famUsadas.has(familia(ex))) continue;
+      const s = scoreExercise(ex, trySlot, catalog, equips, restr, used, ctx);
       if (s > bestScore) {
         bestScore = s;
         best = ex;
@@ -659,6 +697,8 @@ function buildJustificativa(args: {
   notasVolume?: string[];
   prioridades?: string[];
   pisoSemanal?: number;
+  /** Ids escolhidos (para citar a evidência da escolha). */
+  escolhidos?: string[];
 }): string {
   const parts: string[] = [];
   parts.push(
@@ -693,8 +733,26 @@ function buildJustificativa(args: {
       `Prioridade (${args.prioridades.map((g) => (GRUPO_LABEL[g] ?? g).toLowerCase()).join(", ")}): até +4 séries que valem por semana (teto 20), e o composto delas vem primeiro no treino.`,
     );
   }
+  const nota = notaEscolha(args.escolhidos ?? []);
+  if (nota) parts.push(nota);
   for (const n of args.notasVolume ?? []) parts.push(n);
   return parts.join(" ");
+}
+
+/** Como os exercícios foram escolhidos, citando os estudos das escolhas com vantagem clara. */
+function notaEscolha(ids: string[]): string | null {
+  if (!ids.length) return null;
+  const cit: string[] = [];
+  const vistos = new Set<string>();
+  for (const id of [...new Set(ids)].sort((a, b) => bonusHipertrofia(b) - bonusHipertrofia(a))) {
+    const m = MERITO[id];
+    if (!m?.estudo || m.bonus < 6 || vistos.has(m.estudo)) continue;
+    vistos.add(m.estudo);
+    cit.push(`${m.vantagem.replace(/[.:].*$/, "").toLowerCase()} (${refCurta(ESTUDOS[m.estudo])})`);
+    if (cit.length >= 3) break;
+  }
+  const evid = cit.length ? ` Onde há estudo, vai a opção que rende mais: ${cit.join("; ")}.` : "";
+  return `Exercícios escolhidos pelo que mais rende, não pelo mais conhecido.${evid} Entre opções parecidas, vai a mais estável e com carga que sobe em passos pequenos: máquina e peso livre dão hipertrofia parecida (${refCurta(ESTUDOS.haugen_2023_maquina)}), mas com trajetória guiada fica mais fácil ir perto da falha e progredir semana a semana.`;
 }
 
 /**
@@ -740,6 +798,11 @@ export function gerarPlanoFromPerfil(
       ? equipsArr
       : ["halteres", "maquina", "cabo", "barra", "peso_corporal"],
   );
+  const ctxEscolha: ContextoEscolha = {
+    historico: opts.historico,
+    nivel: perfil.experiencia,
+    academia: perfil.maquinas_academia?.length ? new Set(perfil.maquinas_academia) : undefined,
+  };
   const cardioHigh = (perfil.cardio_min_semana ?? 0) > 120;
   const targetN = targetExercisesPerSession(
     perfil.minutos_por_sessao,
@@ -811,19 +874,33 @@ export function gerarPlanoFromPerfil(
   };
 
   const opcionaisFeitos = new Set<string>();
+  // Uso de cada exercício por variante de treino (Upper A, Upper B…), por fase. A repetição de uma
+  // variante (Upper A2) não é penalizada pelo Upper A: repetir o mesmo exercício ajuda a progredir carga.
+  const usoPorVariante = new Map<string, Map<string, number>>();
   templates.forEach((tpl, idx) => {
     const used = new Set<string>();
+    const fase = faseDoTemplate(tpl.id);
+    const variante = `${fase}:${tpl.id.replace(/\d+$/, "")}`;
+    if (!usoPorVariante.has(variante)) usoPorVariante.set(variante, new Map());
+    const usoDaVariante = usoPorVariante.get(variante)!;
+    const jaNoPlano = new Map<string, number>();
+    for (const [v, uso] of usoPorVariante) {
+      if (v === variante || !v.startsWith(`${fase}:`)) continue;
+      for (const [id, n] of uso) jaNoPlano.set(id, (jaNoPlano.get(id) ?? 0) + n);
+    }
+    const ctxTreino: ContextoEscolha = { ...ctxEscolha, jaNoPlano };
     const prescricoes: Prescricao[] = [];
     let ordem = 1;
 
     for (const slot of tpl.slots) {
       if (prescricoes.length >= targetN) break;
-      const ex = pickForSlot(slot, catalog, equips, restr, used, opts.historico);
+      const ex = pickForSlot(slot, catalog, equips, restr, used, ctxTreino);
       if (!ex) {
         if (slot.prefer?.[0]) omittedNotes.push(`sem sub para ${slot.prefer[0]}`);
         continue;
       }
       used.add(ex.id);
+      usoDaVariante.set(ex.id, (usoDaVariante.get(ex.id) ?? 0) + 1);
 
       const series = setsPerExercise(
         params,
@@ -914,7 +991,7 @@ export function gerarPlanoFromPerfil(
     // no primeiro treino compatível de cada fase. Nada muda pra quem não pediu.
     for (const g of opcionaisPendentes(perfil, tpl, opcionaisFeitos)) {
       const slot = SLOT_OPCIONAL[g];
-      const ex = pickForSlot(slot, catalog, equips, restr, used, opts.historico);
+      const ex = pickForSlot(slot, catalog, equips, restr, used, ctxTreino);
       if (!ex) continue;
       used.add(ex.id);
       opcionaisFeitos.add(`${faseDoTemplate(tpl.id)}:${g}`);
@@ -998,7 +1075,7 @@ export function gerarPlanoFromPerfil(
         // Tenta o slot principal do grupo e, se o exercício dele já está no treino, o reserva.
         for (const slot of [SLOT_REFORCO[grupo], SLOT_REFORCO_2[grupo]]) {
           if (!slot) continue;
-          const ex = pickForSlot(slot, catalog, equips, restr, used, opts.historico);
+          const ex = pickForSlot(slot, catalog, equips, restr, used, ctxEscolha);
           if (ex && ex.grupo_primario === grupo) return novaPrescricao(ex, sess.id, series, sess.prescricoes.length + 1, used);
         }
         return null;
@@ -1074,6 +1151,7 @@ export function gerarPlanoFromPerfil(
     notasVolume: [...notasCobertura, ...notasVolume],
     prioridades,
     pisoSemanal: alvoSemanalGrupo("peito", { ...perfil, prioridades_musculares: [] }).min,
+    escolhidos: sessoes.flatMap((x) => x.prescricoes.map((p) => p.exercicio_id)),
   });
 
   const plano: Plano = {

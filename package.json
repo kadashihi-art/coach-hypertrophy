@@ -76,6 +76,7 @@
     "smoke:reposicao": "npx --yes tsx scripts/smoke-reposicao.ts",
     "smoke:compensar": "npx --yes tsx scripts/smoke-compensar.ts",
     "smoke:academia": "npx --yes tsx scripts/smoke-academia.ts",
+    "smoke:qualidade-exercicio": "npx --yes tsx scripts/smoke-qualidade-exercicio.ts",
     "smoke:adaptacao-ao-vivo": "npx --yes tsx scripts/smoke-adaptacao-ao-vivo.ts",
     "smoke:ancorar": "npx --yes tsx scripts/smoke-ancorar.ts",
     "smoke:checkin-deload": "npx --yes tsx scripts/smoke-checkin-deload.ts",
