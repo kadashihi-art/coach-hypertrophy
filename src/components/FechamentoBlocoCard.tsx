@@ -4,8 +4,8 @@ import { useMemo, useState } from "react";
 import { useApp } from "@/components/AppProvider";
 import { Button, Card } from "@/components/ui";
 import { CATALOG_EXERCICIOS } from "@/lib/catalog/exercicios";
-import { diagnosticarEstagnacao } from "@/lib/inteligencia/diagnostico";
-import { fecharBloco, previaProximoBloco } from "@/lib/inteligencia/fechamento-bloco";
+import { avaliarBloco } from "@/lib/inteligencia/avaliacao-bloco";
+import { previaProximoBloco } from "@/lib/inteligencia/fechamento-bloco";
 import { labelGrupo } from "@/lib/labels";
 import { parqBloqueiaPrescricao } from "@/lib/plan/parq";
 
@@ -19,33 +19,31 @@ const COR: Record<string, string> = {
 };
 
 /**
- * Fim do bloco: como cada músculo respondeu e a proposta do próximo bloco (volume por músculo).
- * O plano só muda em "Confirmar e começar o novo bloco": o gerador remonta e o bloco recomeça hoje.
+ * Fim do bloco (6 semanas de treinos feitos): avaliação completa (adesão, força, execução,
+ * recuperação, nível e próximos passos), como cada músculo respondeu e a proposta do próximo bloco.
+ * O plano só muda em "Confirmar e começar o novo bloco": o gerador remonta e o bloco recomeça hoje
+ * (com a mudança de nível, se a pessoa deixar marcada).
  */
 export function FechamentoBlocoCard({ hojeIso }: { hojeIso: string }) {
   const { state, updatePerfilAndRemount, setDataInicio } = useApp();
   const [busy, setBusy] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [mudarNivel, setMudarNivel] = useState(true);
   const perfil = state.perfil;
-  const fech = useMemo(() => fecharBloco(state, hojeIso), [state, hojeIso]);
+  const aval = useMemo(() => avaliarBloco(state, hojeIso), [state, hojeIso]);
+  const fech = aval?.fechamento ?? null;
+  const sugNivel = aval?.nivel.sugestao ?? null;
   const catalog = state.exercicios.length ? state.exercicios : CATALOG_EXERCICIOS;
   const previa = useMemo(() => {
     if (!fech || !perfil) return null;
     try {
-      return previaProximoBloco(state, perfil, fech.ajuste_volume_musculo, catalog, hojeIso);
+      const p = sugNivel && mudarNivel ? { ...perfil, experiencia: sugNivel.para } : perfil;
+      return previaProximoBloco(state, p, fech.ajuste_volume_musculo, catalog, hojeIso);
     } catch {
       return null;
     }
-  }, [fech, perfil, state, catalog, hojeIso]);
-  const parados = useMemo(() => {
-    if (!fech) return [];
-    const ids = new Set(state.sessoes.flatMap((s) => s.prescricoes.map((p) => p.exercicio_id)));
-    return [...ids]
-      .map((id) => diagnosticarEstagnacao(state, id, hojeIso))
-      .filter((d): d is NonNullable<typeof d> => !!d && d.sessoes_sem_progresso >= 3)
-      .map((d) => state.exercicios.find((e) => e.id === d.exercicio_id)?.nome ?? d.exercicio_id);
-  }, [fech, state, hojeIso]);
-  if (!fech || !perfil) return null;
+  }, [fech, perfil, state, catalog, hojeIso, sugNivel, mudarNivel]);
+  if (!aval || !fech || !perfil) return null;
   const bloqueado = parqBloqueiaPrescricao(perfil);
 
   async function confirmar() {
@@ -54,7 +52,10 @@ export function FechamentoBlocoCard({ hojeIso }: { hojeIso: string }) {
     setErro(null);
     try {
       // Sem a etapa de texto do coach: o plano que entra é exatamente o da prévia.
-      const res = await updatePerfilAndRemount({ ajuste_volume_musculo: fech.ajuste_volume_musculo }, { skipLlm: true });
+      const nivel = sugNivel && mudarNivel
+        ? { experiencia: sugNivel.para, nivel_mudado_em: new Date().toISOString(), nivel_silenciado_ate: null }
+        : {};
+      const res = await updatePerfilAndRemount({ ajuste_volume_musculo: fech.ajuste_volume_musculo, ...nivel }, { skipLlm: true });
       if (!res.ok) {
         setErro(res.error ?? "Não deu pra montar o novo bloco. Seu plano continua igual.");
         return;
@@ -70,11 +71,68 @@ export function FechamentoBlocoCard({ hojeIso }: { hojeIso: string }) {
       <Card className="mb-4 space-y-3 border border-accent/40">
         <div>
           <p className="text-xs uppercase tracking-wide text-accent">
-            {fech.fase === "ultima_semana" ? `Última semana do bloco (${fech.semana} de ${fech.total})` : "Seu bloco terminou"}
+            {fech.fase === "ultima_semana"
+              ? `Última semana do bloco · ${aval.progresso.feitos} de ${aval.progresso.total} treinos`
+              : `Bloco concluído · ${aval.adesao.feitos} de ${aval.adesao.total} treinos`}
           </p>
-          <p className="font-semibold">Como você respondeu e o que muda no próximo</p>
-          <p className="mt-1 text-sm text-muted">{fech.resumo.charAt(0).toUpperCase() + fech.resumo.slice(1)}</p>
+          <p className="font-semibold">{fech.fase === "ultima_semana" ? "Prévia da avaliação do bloco" : "Avaliação do bloco"}</p>
+          <p className="mt-1 text-xs text-muted">
+            {fech.fase === "ultima_semana"
+              ? `Faltam ${aval.progresso.restantes} ${aval.progresso.restantes === 1 ? "treino" : "treinos"} (a semana leve). A avaliação fecha quando eles forem feitos.`
+              : "Como foram as 6 semanas e o que muda no próximo bloco."}
+          </p>
         </div>
+
+        <div className="space-y-2 text-sm" data-testid="avaliacao-bloco">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted">Frequência</p>
+            <p className={aval.adesao.nota === "baixa" ? "text-warn" : ""}>{aval.adesao.texto}</p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted">Força</p>
+            <p>{aval.performance.texto}</p>
+            {aval.performance.destaques.length ? (
+              <p className="text-xs text-go">
+                Mais evoluíram: {aval.performance.destaques.map((d) => `${d.nome} (+${d.forca_pct.toLocaleString("pt-BR")}%)`).join(", ")}.
+              </p>
+            ) : null}
+            {aval.performance.parados.length ? (
+              <p className="text-xs text-warn">
+                Parados: {aval.performance.parados.map((d) => d.nome).join(", ")}.
+              </p>
+            ) : null}
+          </div>
+          {aval.execucao ? (
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Execução</p>
+              <p>{aval.execucao.texto}</p>
+            </div>
+          ) : null}
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted">Recuperação</p>
+            <p>{aval.recuperacao.texto}</p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted">Nível</p>
+            <p>{aval.nivel.texto}</p>
+            {sugNivel ? (
+              <label className="mt-1 flex items-center gap-2 text-xs" data-testid="avaliacao-mudar-nivel">
+                <input type="checkbox" checked={mudarNivel} onChange={(e) => setMudarNivel(e.target.checked)} />
+                Mudar para {sugNivel.para === "intermediario" ? "intermediário" : sugNivel.para === "avancado" ? "avançado" : "iniciante"} no próximo bloco
+              </label>
+            ) : null}
+          </div>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted">Próximos passos</p>
+            <ol className="ml-4 list-decimal space-y-1" data-testid="avaliacao-passos">
+              {aval.proximos_passos.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ol>
+          </div>
+        </div>
+
+        <p className="text-sm text-muted">Volume: {fech.resumo.charAt(0).toUpperCase() + fech.resumo.slice(1)}</p>
 
         <details className="text-sm">
           <summary className="cursor-pointer text-xs font-semibold text-accent">Ver músculo por músculo</summary>
@@ -115,11 +173,6 @@ export function FechamentoBlocoCard({ hojeIso }: { hojeIso: string }) {
           <p className="text-xs text-muted">O próximo bloco mantém os mesmos treinos e o mesmo volume. As cargas continuam de onde você parou.</p>
         )}
 
-        {parados.length > 0 ? (
-          <p className="text-xs text-warn">
-            Parados há 3+ treinos: {parados.join(", ")}. Vale trocar por uma variação no novo bloco (botão Trocar, no Plano).
-          </p>
-        ) : null}
 
         {erro ? <p className="text-sm text-danger">{erro}</p> : null}
         {fech.fase === "terminou" ? (
@@ -128,12 +181,12 @@ export function FechamentoBlocoCard({ hojeIso }: { hojeIso: string }) {
               {busy ? "Montando…" : "Confirmar e começar o novo bloco"}
             </Button>
             <p className="text-center text-[11px] text-muted">
-              O novo bloco de {fech.total} semanas começa hoje. Histórico e cargas continuam. Nada muda se você não confirmar.
+              O novo bloco de {fech.total} semanas começa hoje{sugNivel && mudarNivel ? ", já no nível novo" : ""}. Histórico e cargas continuam. Nada muda se você não confirmar.
             </p>
           </>
         ) : (
           <p className="text-[11px] text-muted">
-            Termine a semana leve. Depois dela, o botão de começar o novo bloco aparece aqui.
+            Termine os treinos da semana leve. Depois deles, o botão de começar o novo bloco aparece aqui.
           </p>
         )}
       </Card>

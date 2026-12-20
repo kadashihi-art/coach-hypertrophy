@@ -16,7 +16,7 @@ import {
   SectionTitle,
 } from "@/components/ui";
 import { hojeIsoSaoPaulo, proximaSessao } from "@/lib/plan/proxima-sessao";
-import { focoDoDia, mesocicloEfetivo } from "@/lib/plan/mesociclo";
+import { focoDoDia, mesocicloEfetivo, progressoDoBloco } from "@/lib/plan/mesociclo";
 import { useClientValue } from "@/lib/use-client-value";
 import { faixaVolume, VOLUME_MAX } from "@/lib/domain";
 import { narrarCargaPrescricao } from "@/lib/llm/coach";
@@ -43,6 +43,7 @@ export default function PlanoPage() {
   // Semana real do bloco (a salva no plano fica em 1). Data só no cliente, com o estado pronto.
   const hojePlano = useClientValue(() => hojeIsoSaoPaulo(), "");
   const meso = mesocicloEfetivo(state, hojePlano || null) ?? plano?.mesociclo;
+  const progresso = hojePlano ? progressoDoBloco(state, hojePlano) : null;
   const [banner, setBanner] = useState(false);
   const [barsOn, setBarsOn] = useState(false);
   const [trocar, setTrocar] = useState<string | null>(null);
@@ -164,6 +165,16 @@ export default function PlanoPage() {
           </div>
           <Badge tone="accent">{labelFoco(focoDoDia(meso ?? plano.mesociclo))}</Badge>
         </div>
+        {progresso ? (
+          <p className="mt-2 text-xs text-muted" data-testid="progresso-bloco">
+            {progresso.feitos >= progresso.total
+              ? `${progresso.total} de ${progresso.total} treinos feitos.`
+              : `${progresso.feitos} de ${progresso.total} treinos feitos · faltam ${progresso.restantes}.`}
+            {progresso.faltaram > 0
+              ? ` ${progresso.faltaram} ${progresso.faltaram === 1 ? "treino faltou e continua" : "treinos faltaram e continuam"} no bloco: a semana só avança com treino feito.`
+              : ""}
+          </p>
+        ) : null}
         <div className="mt-3 flex gap-1">
           {Array.from({ length: plano.mesociclo.total_semanas }).map((_, i) => (
             <div

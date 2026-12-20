@@ -15,6 +15,7 @@
  *   semana, na ordem do microciclo; sem isso, valem as posições do microciclo contadas da data de início.
  */
 import type { AppState, FasePlano, Perfil, Plano, Sessao } from "@/lib/domain";
+import { progressoDoBloco } from "@/lib/plan/mesociclo";
 
 const DIA_MS = 86400_000;
 const somaDias = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * DIA_MS).toISOString().slice(0, 10);
@@ -85,14 +86,19 @@ export function montarAgendaSemanal(
   if (!hoje || !plano || !ini || !fases?.length) return null;
 
   const validos = new Set(state.sessoes.filter((s) => ehBase(s) && (s.prescricoes?.length ?? 0) > 0).map((s) => s.id));
-  const totalSemanas = Math.max(plano.mesociclo.total_semanas || 6, ...fases.map((f) => f.semana_inicio + f.semanas - 1));
+  // O bloco conta treinos feitos (mesociclo.ts): cada semana de treinos que faltou empurra o fim do
+  // bloco (e a troca de fase) uma semana pra frente no calendário. Os que faltaram continuam por fazer.
+  const prog = progressoDoBloco({ plano, registros: state.registros ?? [], sessoes: state.sessoes }, hoje);
+  const atraso = prog ? Math.max(0, prog.semana_calendario - prog.semana) : 0;
+  const faseNoCalendario = (w: number) => faseDaSemana(fases, Math.max(1, w - atraso));
+  const totalSemanas = atraso + Math.max(plano.mesociclo.total_semanas || 6, ...fases.map((f) => f.semana_inicio + f.semanas - 1));
   const inicioSemana = (w: number) => somaDias(ini, (w - 1) * 7);
   const dias = diasEscolhidos(state.perfil);
   // Com dias escolhidos: o k-ésimo treino da semana do plano cai no k-ésimo dia escolhido dela.
   const diasDaSemanaDoPlano = (w: number) =>
     dias ? Array.from({ length: 7 }, (_, i) => somaDias(inicioSemana(w), i)).filter((d) => dias.includes(diaDaSemana(d))) : [];
   const daSemana = (w: number) => {
-    const itens = [...faseDaSemana(fases, w).microciclo]
+    const itens = [...faseNoCalendario(w).microciclo]
       .filter((d) => !!d.sessao_id && validos.has(d.sessao_id))
       .sort((a, b) => a.dia - b.dia);
     if (!dias) return itens.map((d) => ({ id: d.sessao_id!, previsto: somaDias(inicioSemana(w), d.dia) }));

@@ -55,9 +55,11 @@ const feedbacks = [
   fb("ombros", "pos", { estimulo: 1 }, dias[2]!),
 ];
 const plano = { ...g0.plano, mesociclo: { ...g0.plano.mesociclo, data_inicio: inicio } };
+// Presença: 4 treinos por semana nas 6 semanas (o bloco conta treinos feitos). Carga 0 não entra no progresso.
+const presenca = Array.from({ length: 6 }, (_, w) => [1, 2, 3, 4].map((k) => R(`p${w}${k}`, addDias(inicio, 7 * w + k), "rosca_direta", 0, 10))).flat();
 const mk = (over: object = {}) => AppStateSchema.parse({
   perfil: base, exercicios: C, plano, sessoes: g0.sessoes, estados: g0.estados,
-  registros: [...sobe, ...parado, ...dias.map((d, i) => R(`c${i}`, d, "rosca_direta", 30, 10))],
+  registros: [...sobe, ...parado, ...dias.map((d, i) => R(`c${i}`, d, "rosca_direta", 30, 10)), ...presenca],
   volumes_semanais: [...vol("peito", 12), ...vol("quadriceps", 14), ...vol("biceps", 6), ...vol("ombros", 16)],
   feedbacks_musculo: feedbacks, ...over,
 });
@@ -91,6 +93,9 @@ const q = pv.volume.find((l) => l.grupo === "quadriceps"), o = pv.volume.find((l
 ok(!!q && q.depois === q.antes + 2, `prévia: quadríceps ${q?.antes} → ${q?.depois}`);
 ok(!!o && o.depois === o.antes - 2, `prévia: ombros ${o?.antes} → ${o?.depois}`);
 const pv0 = previaProximoBloco(mk({ registros: [] }), base, {}, C, hoje);
+// Faltou treino: o bloco não fecha pela data; espera os treinos que faltaram.
+const faltando = mk({ registros: [...sobe, ...parado, ...presenca.slice(0, 8)] });
+ok(fecharBloco(faltando, hoje) === null, "faltaram treinos: na 7ª semana do calendário o bloco ainda não fechou");
 ok(pv0.volume.length === 0 && pv0.saem.length === 0, "sem ajuste e sem histórico: próximo bloco igual");
 
 console.log(fail ? `FAIL ${fail}` : "ALL PASS");
