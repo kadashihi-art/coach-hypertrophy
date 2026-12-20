@@ -201,6 +201,57 @@ export function subidaCabe(args: {
   return { cabe: repsPrevistas >= faixaReps[0] || passouDoTopo, salto, repsPrevistas };
 }
 
+/** e1RM com RIR médio das séries: as últimas, já cansadas, puxam pra baixo (a carga nova tem que caber nelas também). */
+function e1rmMedioComRir(series: RegistroSerie[]): number {
+  const v = series
+    .filter((s) => s.carga_kg > 0 && s.reps > 0)
+    .map((s) => s.carga_kg * (1 + (s.reps + Math.max(0, s.rir_percebido)) / 30));
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0;
+}
+
+/** Reps previstas na carga nova com o RIR alvo, pela força média (e1RM com RIR) das séries. null sem carga externa. */
+function repsPrevistasNaCarga(series: RegistroSerie[], novaKg: number, rirAlvo: number): number | null {
+  const e1 = e1rmMedioComRir(series);
+  if (!(e1 > 0) || !(novaKg > 0)) return null;
+  return Math.floor(30 * (e1 / novaKg - 1) - Math.max(0, rirAlvo) + 1e-9);
+}
+
+/**
+ * Subida pela força: as séries de hoje (reps + RIR → e1RM, na média) mostram que a carga de cima
+ * já sai dentro da faixa com o RIR alvo, com 1 rep de folga sobre o piso. Em faixa larga (6–12) e
+ * carga alta, o degrau é pequeno perto da força e a pessoa estaciona no meio da faixa sem
+ * nunca chegar no topo; aqui a carga sobe quando a conta mostra que cabe, sem esperar o topo.
+ * Progredir carga ou reps dá hipertrofia parecida; o que não pode é ficar parado.
+ */
+export function subidaPelaForca(args: {
+  cargaKg: number;
+  incKg: number;
+  series: RegistroSerie[];
+  faixaReps: [number, number];
+  rirAlvo: number;
+}): { novaKg: number; repsPrevistas: number } | null {
+  const { cargaKg, incKg, series, faixaReps, rirAlvo } = args;
+  if (!(cargaKg > 0) || !(incKg > 0) || !series.length) return null;
+  const novaKg = Math.round((cargaKg + incKg) * 10) / 10;
+  const prev = repsPrevistasNaCarga(series, novaKg, rirAlvo);
+  if (prev == null || prev < faixaReps[0] + 1) return null;
+  return { novaKg, repsPrevistas: Math.min(prev, faixaReps[1]) };
+}
+
+/** Quantas reps (com o RIR alvo) nesta carga liberam a próxima. null: nenhuma dentro da faixa (degrau grande). */
+export function repsParaSubir(cargaKg: number, incKg: number, faixaReps: [number, number], rirAlvo: number): number | null {
+  if (!(cargaKg > 0) || !(incKg > 0)) return null;
+  const novaKg = cargaKg + incKg;
+  for (let r = faixaReps[0]; r <= faixaReps[1]; r++) {
+    const e1 = cargaKg * (1 + (r + Math.max(0, rirAlvo)) / 30);
+    const prev = Math.floor(30 * (e1 / novaKg - 1) - Math.max(0, rirAlvo) + 1e-9);
+    if (prev >= faixaReps[0] + 1) return r;
+  }
+  return null;
+}
+
+const fmtKg = (x: number) => String(Math.round(x * 10) / 10).replace(".", ",");
+
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 /** Carga realmente levantada na série-âncora (top → trabalho mais pesada). null sem série válida. */
@@ -306,7 +357,7 @@ export function rirPelaQueda(series: RegistroSerie[]): {
 
 function decidir(input: ProgressionInput, series: RegistroSerie[]): DecisaoProgressao {
   const estado = input.estado;
-  const [piso, topo] = estado.faixa_reps;
+  // (faixa lida em decidirCarga)
   const inc = incrementoCargaKg(input.grupo_primario);
   // Carga de referência = o que o usuário REALMENTE levantou na série-âncora
   // (top, senão a trabalho mais pesada). Se ele subiu/adaptou a carga sugerida
@@ -426,20 +477,33 @@ function decidir(input: ProgressionInput, series: RegistroSerie[]): DecisaoProgr
   }
 
   // —— R10 Volume abaixo do mínimo ——
+  // Volume baixo é assunto de séries, não de carga: se a carga tem que subir (ou cair), a
+  // decisão de carga vale e leva o aviso de volume junto. R10 só fica quando a carga mantém.
   if (
     vols.length >= 2 &&
     vols[0]!.series_efetivas < VOLUME_MIN &&
     vols[1]!.series_efetivas < VOLUME_MIN
   ) {
-    return base(
-      input,
-      "R10",
-      "manter_carga",
-      carga,
-      `Volume efetivo do grupo < ${VOLUME_MIN} por 2 semanas. Adicionar 1–2 séries no grupo alvo.`,
-      "moderado",
-    );
+    const notaVolume = `Volume efetivo do grupo < ${VOLUME_MIN} por 2 semanas. Adicionar 1–2 séries no grupo alvo.`;
+    const daCarga = decidirCarga(input, series, estado, carga, inc);
+    if (daCarga.acao === "subir_carga" || daCarga.acao === "reduzir_carga") {
+      return { ...daCarga, motivo: `${daCarga.motivo} ${notaVolume}` };
+    }
+    return base(input, "R10", "manter_carga", carga, notaVolume, "moderado");
   }
+
+  return decidirCarga(input, series, estado, carga, inc);
+}
+
+/** R8 e R4 → R1 → R2 → R3: a decisão de carga em si (depois de segurança, deload e volume). */
+function decidirCarga(
+  input: ProgressionInput,
+  series: RegistroSerie[],
+  estado: EstadoExercicio,
+  carga: number,
+  inc: number,
+): DecisaoProgressao {
+  const [piso, topo] = estado.faixa_reps;
 
   // —— R8 Top set / back-off (avalia âncora; NÃO bloqueia progressão) ——
   if (input.tecnica === "top_set_backoff") {
@@ -520,6 +584,21 @@ function decidir(input: ProgressionInput, series: RegistroSerie[]): DecisaoProgr
         nova,
         `Top set no topo da faixa (${topo}) com RIR ${rir}. Subir ${inc} kg → ${nova} kg; back-off ~${boNova} kg (87,5%).`,
         "forte",
+        true,
+      );
+    }
+
+    // Pela força: o top de hoje mostra que o degrau de cima já sai na faixa com o RIR alvo.
+    const f = subidaPelaForca({ cargaKg: topKg, incKg: inc, series: [anchor], faixaReps: estado.faixa_reps, rirAlvo: estado.rir_alvo });
+    if (f) {
+      const boNova = sugerirBackOffKg(f.novaKg, input.grupo_primario);
+      return base(
+        input,
+        "R8",
+        "subir_carga",
+        f.novaKg,
+        `Sua força subiu: top set ${fmtKg(topKg)} kg × ${reps} com RIR ${rir} mostra que ${fmtKg(f.novaKg)} kg sai com ~${f.repsPrevistas} reps no RIR ${estado.rir_alvo}. Subir ${fmtKg(inc)} kg; back-off ~${boNova} kg (87,5%).`,
+        "moderado",
         true,
       );
     }
@@ -641,6 +720,51 @@ function decidir(input: ProgressionInput, series: RegistroSerie[]): DecisaoProgr
     );
   }
 
+  // —— R1 no topo com RIR abaixo do alvo ——
+  // Chegou no topo em todas as séries indo mais perto da falha que o alvo: a carga já ficou
+  // pequena pra faixa. Segurar aqui travava pra sempre quem treina pesado. Sobe 1 degrau (nunca 2).
+  if (todasNoTopo && maisLeves.length === 0) {
+    const um = Math.round((carga + inc) * 10) / 10;
+    const c = subidaCabe({ cargaKg: carga, novaKg: um, series: avaliadas, faixaReps: estado.faixa_reps, rirAlvo: estado.rir_alvo });
+    if (c.cabe) {
+      return base(
+        input,
+        "R1",
+        "subir_carga",
+        um,
+        `Todas as séries no topo da faixa (${topo}), mesmo com RIR ${ultima.rir_percebido} abaixo do alvo (${estado.rir_alvo}): a carga ficou leve pra faixa. Subir ${fmtKg(inc)} kg (um degrau só) e mirar RIR ${estado.rir_alvo}.`,
+        "forte",
+        true,
+      );
+    }
+  }
+
+  // —— R1 pela força (e1RM com RIR) ——
+  if (todasNaFaixa && maisLeves.length === 0) {
+    const f = subidaPelaForca({ cargaKg: carga, incKg: inc, series: avaliadas, faixaReps: estado.faixa_reps, rirAlvo: estado.rir_alvo });
+    if (f) {
+      const feito = avaliadas.length === 1
+        ? `${fmtKg(avaliadas[0]!.carga_kg)} kg × ${avaliadas[0]!.reps} com RIR ${avaliadas[0]!.rir_percebido}`
+        : `${fmtKg(carga)} kg × ${[...avaliadas].sort((a, b) => a.numero - b.numero).map((x) => x.reps).join("/")} (RIR ${[...avaliadas].sort((a, b) => a.numero - b.numero).map((x) => x.rir_percebido).join("/")})`;
+      return base(
+        input,
+        "R1",
+        "subir_carga",
+        f.novaKg,
+        `Sua força subiu: ${feito} mostra que ${fmtKg(f.novaKg)} kg sai com ~${f.repsPrevistas} reps no RIR ${estado.rir_alvo}, dentro da faixa (${piso}–${topo}). Subir ${fmtKg(inc)} kg agora, sem esperar chegar a ${topo} reps.`,
+        "moderado",
+        true,
+      );
+    }
+  }
+
+  const quando = (() => {
+    if (!(carga > 0)) return "";
+    const r = repsParaSubir(carga, inc, estado.faixa_reps, estado.rir_alvo);
+    if (r != null) return ` Sobe pra ${fmtKg(carga + inc)} kg quando fizer ${r} reps com RIR ${estado.rir_alvo}.`;
+    return ` ${fmtKg(inc)} kg é um salto grande em ${fmtKg(carga)} kg: sobe quando passar de ${topo + REPS_ALEM_DO_TOPO_MAX - 1} reps.`;
+  })();
+
   // —— R2 Progressão por repetições ——
   if (todasRirOk && repsAbaixoTopo && todasNaFaixa) {
     return base(
@@ -648,7 +772,7 @@ function decidir(input: ProgressionInput, series: RegistroSerie[]): DecisaoProgr
       "R2",
       "manter_carga",
       carga,
-      `RIR ≥ alvo em todas as séries, reps abaixo do topo. Manter carga; alvo +1 rep na próxima.`,
+      `RIR ≥ alvo em todas as séries, reps abaixo do topo. Manter carga; alvo +1 rep na próxima.${quando}`,
       "forte",
     );
   }
@@ -660,7 +784,7 @@ function decidir(input: ProgressionInput, series: RegistroSerie[]): DecisaoProgr
       "R3",
       "manter_e_checar",
       carga,
-      `RIR percebido abaixo do alvo em ${rirBaixo} série(s), reps na faixa. Manter carga; sinalizar fadiga acumulada.`,
+      `RIR percebido abaixo do alvo em ${rirBaixo} série(s), reps na faixa. Manter carga; sinalizar fadiga acumulada.${quando}`,
       "moderado",
     );
   }

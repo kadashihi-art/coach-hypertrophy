@@ -84,7 +84,8 @@ function sessao(estado: EstadoExercicio, ss: RegistroSerie[], checkin?: { sono_h
     e = out.estado;
   }
   ok(!regras.includes("R5"), `+1 rep por sessão não vira platô (regras: ${regras.join(",")})`);
-  ok(e.carga_atual_kg === 60, `carga mantida em 60 kg (got ${e.carga_atual_kg})`);
+  // Desde 12/2026 a carga pode subir antes do topo quando a força mostra que a de cima cabe na faixa.
+  ok(e.carga_atual_kg === 60 || e.carga_atual_kg === 62.5, `carga mantida ou 1 degrau acima (got ${e.carga_atual_kg})`);
   ok(e.sessoes_sem_progresso === 0, `contador zerado com progresso por reps (got ${e.sessoes_sem_progresso})`);
   const top = sessao(e, series(60, [12, 12, 12]));
   ok(top.d.regra === "R1" && top.d.acao === "subir_carga", `topo da faixa sobe carga (got ${top.d.regra} ${top.d.acao})`);
