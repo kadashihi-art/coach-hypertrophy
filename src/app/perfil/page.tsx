@@ -500,6 +500,17 @@ export default function PerfilPage() {
           onClick={() => abrir("equipamentos")}
           flash={flash === "equipamentos"}
         />
+        <Link
+          href="/perfil/academia"
+          data-testid="perfil-academia"
+          className="flex min-h-12 items-center justify-between gap-3 border-b border-border px-1 py-3 text-sm"
+        >
+          <span className="text-muted">Minha academia</span>
+          <span className="truncate font-semibold">
+            {perfil.maquinas_academia?.length ? `${perfil.maquinas_academia.length} aparelhos` : "marcar aparelhos"}{" "}
+            <span className="text-muted">›</span>
+          </span>
+        </Link>
         <Linha
           label="Lesões / limitações"
           valor={perfil.restricoes.length ? perfil.restricoes.join(", ") : "nenhuma"}
