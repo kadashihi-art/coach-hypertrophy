@@ -154,7 +154,14 @@ ok(falta(lbSegOk, "2026-12-15").length === 0, "repôs na segunda: nada falta");
 // Semana passada de deload: não passa nada.
 const total = e1.plano!.mesociclo.total_semanas;
 const inicioDeload = new Date(Date.parse("2026-12-07T12:00:00Z") - 7 * (total - 1) * 86400_000).toISOString().slice(0, 10);
-const comDeload: AppState = { ...e1, plano: { ...e1.plano!, mesociclo: { ...e1.plano!.mesociclo, data_inicio: inicioDeload, foco: "acumulo" } } };
+// O bloco conta treinos feitos: as 5 semanas antes do deload foram treinadas (N treinos por semana).
+const porSemana = e1.plano!.dias_por_semana;
+const historicoBloco = Array.from({ length: 5 * porSemana }, (_, i) => ({
+  id: `hist${i}`, sessao_id: `hist-${i}`, prescricao_id: "p", exercicio_id: "rosca_direta", numero: 1, tipo_serie: "trabalho",
+  carga_kg: 10, reps: 10, rir_percebido: 2, dor: false,
+  executado_em: new Date(Date.parse(inicioDeload + "T12:00:00Z") + (Math.floor(i / porSemana) * 7 + (i % porSemana)) * 86400_000).toISOString(),
+})) as AppState["registros"];
+const comDeload: AppState = { ...e1, registros: [...historicoBloco, ...e1.registros], plano: { ...e1.plano!, mesociclo: { ...e1.plano!.mesociclo, data_inicio: inicioDeload, foco: "acumulo" } } };
 ok(falta(comDeload, HOJE).length > 0 && falta(comDeload, SEG_SEGUINTE).length === 0, `semana passada de deload (bloco de ${total} semanas): não passa nada`);
 
 // Feita a reposição no Lower B, a falta da semana zera (não repõe duas vezes).

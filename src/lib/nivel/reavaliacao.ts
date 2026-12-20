@@ -5,7 +5,8 @@
  * depois que o usuário confirma. Critérios e fontes: docs/reavaliacao-nivel.md.
  */
 import type { AppState, Experiencia, Exercicio, Perfil, Sessao } from "@/lib/domain";
-import { desdeInicio, inicioDeUso } from "@/lib/inicio";
+import { desdeInicio, diaSP, inicioDeUso } from "@/lib/inicio";
+import { treinosFeitos } from "@/lib/plan/treinos-feitos";
 import { e1rmEpley } from "@/lib/engine/e1rm";
 import { ehSeriePreparatoria } from "@/lib/domain/enums";
 
@@ -81,13 +82,6 @@ const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 const pct = (x: number) => `${String(Math.round(x * 1000) / 10).replace(".", ",")}%`;
 const vezes = (x: number) => `${String(Math.round(x * 10) / 10).replace(".", ",")}×`;
 
-function dataSessao(s: Sessao): number | null {
-  const iso = s.finalizada_em ?? s.data ?? s.iniciada_em;
-  if (!iso) return null;
-  const t = Date.parse(iso.length === 10 ? `${iso}T12:00:00-03:00` : iso);
-  return Number.isFinite(t) ? t : null;
-}
-
 /** Interpolação contínua: abaixo de `inter` → 0..1; entre → 1..2; acima → até 2,5. */
 function nivelPorRazao(r: number, inter: number, avanc: number): number {
   if (r < inter) return clamp(r / inter, 0, 1);
@@ -104,14 +98,12 @@ export function avaliarNivel(state: Pick<AppState, "perfil" | "sessoes" | "regis
   const declarado = perfil.experiencia;
   const D = NIVEIS.indexOf(declarado);
 
-  // Conta só a partir do primeiro treino ou check-in registrado.
+  // Conta só a partir do primeiro treino ou check-in registrado. Treinos = um por (treino, dia),
+  // pelos registros e pelo que foi marcado feito no calendário (os objetos de sessão do plano
+  // se repetem toda semana e guardam só a última execução).
   const inicioUso = inicioDeUso(state);
-  const concluidas = state.sessoes
-    .filter((s) => s.status === "concluida" || s.status === "parcial")
-    .map((s) => ({ s, t: dataSessao(s) }))
-    .filter((x): x is { s: Sessao; t: number } => x.t != null && x.t <= agoraMs + DIA)
-    .filter((x) => desdeInicio(x.s.data ?? x.s.iniciada_em ?? x.s.finalizada_em, inicioUso))
-    .sort((a, b) => a.t - b.t);
+  const concluidas = treinosFeitos(state)
+    .filter((x) => x.t <= agoraMs + DIA && desdeInicio(x.dia, inicioUso));
   const desdeMudanca = perfil.nivel_mudado_em ? Date.parse(perfil.nivel_mudado_em) : null;
   if (desdeMudanca && agoraMs - desdeMudanca < ESPERA_APOS_MUDAR_DIAS * DIA) return vazio("mudou_recente");
   const base = desdeMudanca ? concluidas.filter((x) => x.t >= desdeMudanca) : concluidas;
@@ -121,10 +113,15 @@ export function avaliarNivel(state: Pick<AppState, "perfil" | "sessoes" | "regis
 
   const iniJanela = agoraMs - JANELA_DIAS * DIA;
   const naJanela = base.filter((x) => x.t >= iniJanela);
-  const sessIds = new Set(base.map((x) => x.s.id));
-  const tSess = new Map(base.map((x) => [x.s.id, x.t]));
   const exPorId = new Map(state.exercicios.map((e) => [e.id, e]));
-  const regs = state.registros.filter((r) => sessIds.has(r.sessao_id) && !ehSeriePreparatoria(r.tipo_serie) && r.reps > 0 && r.carga_kg >= 0);
+  // Hora de cada série: a do próprio registro (meio-dia em SP), que vale pra qualquer execução do treino.
+  const tReg = (r: { executado_em: string }) => {
+    const d = diaSP(r.executado_em);
+    return d ? Date.parse(`${d}T12:00:00-03:00`) : 0;
+  };
+  const piso = base.length ? base[0].t : 0;
+  const regs = state.registros.filter((r) => !ehSeriePreparatoria(r.tipo_serie) && r.reps > 0 && r.carga_kg >= 0 && tReg(r) >= piso && tReg(r) <= agoraMs + DIA);
+  const chaveSessao = (r: { sessao_id: string; executado_em: string }) => `${r.sessao_id.split("#")[0]}|${diaSP(r.executado_em)}`;
   const fatores: FatorAvaliado[] = [];
 
   // 1) Força relativa nos básicos de barra (melhor e1RM da janela ÷ peso).
@@ -134,7 +131,7 @@ export function avaliarNivel(state: Pick<AppState, "perfil" | "sessoes" | "regis
   for (const p of PADROES_FORCA) {
     let best = 0;
     for (const r of regs) {
-      if ((tSess.get(r.sessao_id) ?? 0) < iniJanela) continue;
+      if (tReg(r) < iniJanela) continue;
       if (!ehBasicoBarra(exPorId.get(r.exercicio_id), p.padrao)) continue;
       if (r.reps > 12) continue; // Epley perde precisão acima de ~12 reps
       best = Math.max(best, e1rmEpley(r.carga_kg, r.reps));
@@ -156,12 +153,13 @@ export function avaliarNivel(state: Pick<AppState, "perfil" | "sessoes" | "regis
   const porEx = new Map<string, Map<string, { t: number; e: number }>>();
   for (const r of regs) {
     const ex = exPorId.get(r.exercicio_id);
-    const t = tSess.get(r.sessao_id) ?? 0;
+    const t = tReg(r);
     if (!ex?.composto || t < iniProg || r.tecnica) continue;
     const m = porEx.get(r.exercicio_id) ?? new Map();
     const e = e1rmEpley(r.carga_kg, r.reps);
-    const cur = m.get(r.sessao_id);
-    if (!cur || e > cur.e) m.set(r.sessao_id, { t, e });
+    const k = chaveSessao(r);
+    const cur = m.get(k);
+    if (!cur || e > cur.e) m.set(k, { t, e });
     porEx.set(r.exercicio_id, m);
   }
   const taxas: number[] = [];
@@ -209,7 +207,7 @@ export function avaliarNivel(state: Pick<AppState, "perfil" | "sessoes" | "regis
 
   // 4) Precisão e uso do RIR: séries de trabalho com RIR perto do alvo e coerente com as reps.
   const prescPorId = new Map(state.sessoes.flatMap((s) => s.prescricoes).map((p) => [p.id, p]));
-  const trabalho = regs.filter((r) => (tSess.get(r.sessao_id) ?? 0) >= iniJanela && (r.tipo_serie === "trabalho" || r.tipo_serie === "top_set" || r.tipo_serie === "back_off"));
+  const trabalho = regs.filter((r) => tReg(r) >= iniJanela && (r.tipo_serie === "trabalho" || r.tipo_serie === "top_set" || r.tipo_serie === "back_off"));
   if (trabalho.length >= 12) {
     let ok = 0;
     const valores = new Set<number>();

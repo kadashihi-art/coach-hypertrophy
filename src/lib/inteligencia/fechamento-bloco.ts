@@ -23,6 +23,7 @@ import { GRUPO_LABEL } from "@/lib/labels";
 import { alvoSemanalGrupo, GRUPOS_PRINCIPAIS, volumeSemanalDasSessoes } from "@/lib/plan/equilibrar-volume";
 import { gerarPlanoFromPerfil } from "@/lib/plan/gerar-plano";
 import { inicioDoBloco, mesocicloEfetivo } from "@/lib/plan/mesociclo";
+import { treinosFeitos } from "@/lib/plan/treinos-feitos";
 import { pontosHistoricoPorExercicio } from "@/lib/plan/sugestao-exercicio";
 import { ocorrenciasDoMusculo } from "./volume-autorregulado";
 
@@ -84,7 +85,7 @@ export function progressoDoExercicio(registros: RegistroSerie[], exercicioId: st
 }
 
 export function fecharBloco(
-  state: Pick<AppState, "plano" | "registros" | "exercicios" | "volumes_semanais" | "feedbacks_musculo" | "perfil">,
+  state: Pick<AppState, "plano" | "registros" | "exercicios" | "volumes_semanais" | "feedbacks_musculo" | "perfil"> & Partial<Pick<AppState, "sessoes">>,
   hojeIso: string,
 ): FechamentoBloco | null {
   const perfil = state.perfil;
@@ -99,7 +100,12 @@ export function fecharBloco(
   const desde = atrasado ? addDias(hojeIso, -7 * meso.total_semanas) : inicio;
   // Semanas de trabalho já fechadas (sem a semana leve do bloco).
   const semanaAtual = isoWeekDoDia(hojeIso);
-  const semanaLeve = isoWeekDoDia(addDias(inicio, 7 * (meso.total_semanas - 1)));
+  // Semana leve: a do 1º treino da última semana do bloco (o bloco conta treinos feitos, então com
+  // faltas ela cai depois da 6ª semana do calendário).
+  const porSemana = Math.max(1, state.plano?.dias_por_semana || 1);
+  const feitosBloco = treinosFeitos({ registros: state.registros, sessoes: state.sessoes ?? [] }, { desde: inicio, ate: hojeIso });
+  const primeiroLeve = feitosBloco[porSemana * (meso.total_semanas - 1)]?.dia;
+  const semanaLeve = isoWeekDoDia(primeiroLeve ?? addDias(inicio, 7 * (meso.total_semanas - 1)));
   const semanas: string[] = [];
   for (let d = desde; isoWeekDoDia(d) < semanaAtual; d = addDias(d, 7)) {
     const w = isoWeekDoDia(d);

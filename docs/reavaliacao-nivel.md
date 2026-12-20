@@ -3,9 +3,9 @@
 Depois de alguns treinos, o Coach confere se o nível declarado (iniciante, intermediário ou avançado) ainda combina com o treino real. Quem decide é só o código determinístico em `src/lib/nivel/reavaliacao.ts`. A LLM não participa. Nada é salvo sem confirmação: o cartão em `/hoje` mostra o resumo da mudança e só remonta o plano (pelo mesmo fluxo de editar perfil, `updatePerfilAndRemount`) quando a pessoa toca em **Confirmar e remontar**. As regras de carga e progressão (R1–R12) não mudam. As cargas atuais são mantidas no remonte.
 
 ## Quando o Coach opina
-- Pelo menos **6 sessões concluídas** e **21 dias** entre a primeira e hoje.
+- Pelo menos **6 treinos feitos** e **21 dias** entre o primeiro e hoje. Um treino = um (treino do plano, dia), lido dos registros de série e do que foi marcado feito no calendário (`src/lib/plan/treinos-feitos.ts`). Os objetos de sessão do plano se repetem toda semana e guardam só a última execução, por isso não servem pra contar.
 - Depois de uma mudança de nível pelo cartão, espera **4 semanas** e só conta sessões feitas depois da mudança.
-- **Agora não** silencia o cartão por **4 semanas** (`perfil.nivel_silenciado_ate`).
+- **Agora não** silencia o cartão por **4 semanas** (`perfil.nivel_silenciado_ate`). No fim do bloco a avaliação (`docs/avaliacao-bloco.md`) reavalia o nível mesmo silenciado.
 - Precisa de pelo menos 3 fatores com dados, sendo um deles força relativa ou ritmo de progressão.
 
 ## Fatores (cada um vira um nível de 0 = iniciante a 2 = avançado)
