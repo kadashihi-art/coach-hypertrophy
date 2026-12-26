@@ -246,7 +246,7 @@ export function volumePlanejado(sessoes: Sessao[], catalog: Exercicio[]): Volume
   return out;
 }
 
-function sessoesDoPlano(state: AppState): Sessao[] {
+export function sessoesDoPlano(state: AppState): Sessao[] {
   const ids = state.plano?.sessoes ?? [];
   return state.sessoes.filter((s) => ids.includes(s.id));
 }

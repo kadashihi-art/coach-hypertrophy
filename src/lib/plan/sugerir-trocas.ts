@@ -14,7 +14,7 @@ import { BONUS_ACADEMIA, inventarioAcademia } from "@/lib/catalog/academia";
 import { bonusHipertrofia, porqueEspecifico } from "@/lib/plan/evidencia-exercicio";
 import { pontosQualidade, vantagemPratica } from "@/lib/plan/qualidade-exercicio";
 import { sinalDoExercicio, type FonteHistorico } from "@/lib/plan/sugestao-exercicio";
-import { exerciciosDoPlano, idsNasSessoesDe, mesmaFamilia, permitido } from "@/lib/plan/trocar-exercicio";
+import { exerciciosDoPlano, idsNasSessoesDe, mesmaFamilia, permitido, sessoesDoPlano } from "@/lib/plan/trocar-exercicio";
 
 export type SugestaoTroca = {
   de: Exercicio;
@@ -39,6 +39,18 @@ function pontos(ex: Exercicio, nivel: Experiencia | undefined, inv: Set<string>)
   return bonusHipertrofia(ex.id) + pontosQualidade(ex, nivel) + (inv.has(ex.id) ? BONUS_ACADEMIA : 0);
 }
 
+const tipoDaSessao = (id: string) => ["push", "pull", "legs", "upper", "lower"].find((t) => id.includes(`-${t}`)) ?? "full";
+const varianteDaSessao = (id: string) => id.replace(/\d+$/, "");
+
+/** Exercícios das variantes irmãs (mesmo tipo, outra letra) dos treinos onde `deId` está. */
+function idsNasIrmasDe(state: AppState, deId: string): string[] {
+  const sess = sessoesDoPlano(state);
+  const com = sess.filter((s) => s.prescricoes.some((p) => p.exercicio_id === deId));
+  return sess
+    .filter((o) => com.some((s) => tipoDaSessao(o.id) === tipoDaSessao(s.id) && varianteDaSessao(o.id) !== varianteDaSessao(s.id)))
+    .flatMap((o) => o.prescricoes.map((p) => p.exercicio_id));
+}
+
 export function sugerirTrocas(state: AppState, hojeIso: string | null, max = 4): SugestaoTroca[] {
   const perfil = state.perfil;
   if (!perfil || !state.plano) return [];
@@ -55,7 +67,8 @@ export function sugerirTrocas(state: AppState, hojeIso: string | null, max = 4):
     const m = sinalDe.memoria;
     if (m && m.sessoes >= 3 && m.tendencia_pct != null && m.tendencia_pct >= TENDENCIA_SEGURA_PCT) continue;
 
-    const excluir = new Set([de.id, ...idsNasSessoesDe(state, de.id)]);
+    // Nem o que já está no treino irmão (Lower A ao sugerir pro Lower B): A e B variam de propósito.
+    const excluir = new Set([de.id, ...idsNasSessoesDe(state, de.id), ...idsNasIrmasDe(state, de.id)]);
     const ptsDe = pontos(de, nivel, inv);
     let melhor: { ex: Exercicio; pts: number } | null = null;
     for (const ex of state.exercicios) {
