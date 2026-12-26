@@ -129,5 +129,20 @@ for (const [nivel, dias, min] of [["iniciante", 3, 60], ["intermediario", 4, 60]
   ok(sBom.length === 0, `plano novo da academia não pede troca (${sBom.map((s) => `${s.de.id}→${s.para.id}`).join(", ") || "—"})`);
 }
 
+// 6) A × B variam: o B não repete o A quando há alternativa tão estável; o A2 repete o A de propósito.
+for (const nivel of ["intermediario", "avancado"] as const) {
+  for (const dias of [4, 5] as const) {
+    for (const minutos of [60, 90]) {
+      const { sess } = ids({ experiencia: nivel, dias_por_semana: dias, minutos_por_sessao: minutos });
+      const de = (id: string) => new Set(sess.find((s) => s.id === id)?.prescricoes.map((p) => p.exercicio_id) ?? []);
+      for (const t of ["lower", "upper"]) {
+        const a = de(`sess-${t}-a`), b = de(`sess-${t}-b`);
+        const comuns = [...a].filter((x) => b.has(x));
+        ok(a.size > 0 && comuns.length <= 1, `${nivel} ${dias}d ${minutos}min: ${t} A × B repetem no máx. 1 (${comuns.join(", ") || "nenhum"})`);
+      }
+      if (dias === 5) ok(JSON.stringify([...de("sess-upper-a2")]) === JSON.stringify([...de("sess-upper-a")]), `${nivel} ${minutos}min: Upper A2 repete o Upper A`);
+    }
+  }
+}
 console.log(fail ? `\nsmoke:qualidade-exercicio FALHOU (${fail})` : "\nsmoke:qualidade-exercicio OK");
 process.exit(fail ? 1 : 0);

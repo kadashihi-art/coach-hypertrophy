@@ -54,9 +54,16 @@ Por quê: máquina e peso livre dão hipertrofia parecida (Haugen et al., 2023);
 não "faz crescer mais" sozinha, mas deixa a série acabar pelo músculo, perto da falha, com a
 mesma execução semana a semana, e saltos de carga pequenos deixam a progressão aparecer.
 
-Variedade: num mesmo plano, cada uso do exercício em outro treino de tipo diferente tira 2 pontos
-(Upper A × Upper B), para alternar entre opções de qualidade parecida (ex.: panturrilha em pé
-e sentada). Repetição do mesmo treino (Upper A2) não é penalizada: repetir ajuda a progredir.
+Variedade: num mesmo plano, cada uso do exercício em outro treino da fase tira 2 pontos.
+O treino irmão do mesmo tipo (Lower A × Lower B, Upper A × Upper B) pesa mais: o que já está
+no A tira 10 pontos no B (12 no avançado, 4 no iniciante, que ganha em repetir pra aprender o
+movimento). Isso vale também pros exercícios de reforço de volume. Variar o exercício entre os
+treinos da semana distribui o estímulo por regiões do músculo (Zabaleta-Korta et al., 2021) e a
+progressão segue em cada um. Limite: o B só varia se a alternativa perde no máximo 2 pontos de
+qualidade (estabilidade + progressão); senão o mesmo exercício estável fica nos dois (ex.: hack
+squat quando a outra opção de agachamento seria o goblet). As sugestões de troca também não
+propõem trazer pro B o que já está no A. Repetição do mesmo treino (Upper A2) não é penalizada:
+repetir ajuda a progredir.
 Restrição que uma regra de cobertura evita (ex.: braço acima da cabeça com dor no ombro)
 anula a evidência e tira 20 pontos.
 

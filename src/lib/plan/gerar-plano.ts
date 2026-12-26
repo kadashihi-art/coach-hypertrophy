@@ -27,7 +27,7 @@ import { derivarRacional } from "./racional";
 import { findAlt } from "./alternativa";
 import { garantirCobertura } from "./cobertura-exercicios";
 import { bonusHipertrofia, ESTUDOS, MERITO, refCurta, REGRAS_COBERTURA } from "./evidencia-exercicio";
-import { pontosQualidade } from "./qualidade-exercicio";
+import { pontosQualidade, qualidadeExercicio } from "./qualidade-exercicio";
 import { BONUS_ACADEMIA } from "@/lib/catalog/academia";
 import { GRUPOS_OPCIONAIS, incrementoCargaKg, type GrupoOpcional } from "@/lib/domain";
 import { GRUPO_LABEL } from "@/lib/labels";
@@ -338,7 +338,7 @@ function lowerSlots(variant: "a" | "b"): Slot[] {
   return [
     { padrao: "agachamento", composto: true, prefer: ["hack_squat", "leg_press", "agachamento_goblet", "afundo_bulgaro", "agachamento_barra", "step_up", "agachamento_sumo"] },
     { padrao: "dobradica_quadril", composto: true, prefer: ["hip_thrust", "hip_thrust_maquina", "rdl_halteres", "stiff_rdl", "ponte_gluteo", "mesa_flexora", "rdl_unilateral", "bom_dia"] },
-    { padrao: "agachamento", composto: true, prefer: ["agachamento_goblet", "afundo_bulgaro", "leg_press"] },
+    { padrao: "agachamento", composto: true, prefer: ["leg_press", "hack_squat", "agachamento_goblet", "afundo_bulgaro"] },
     { padrao: "flexao_joelho", prefer: ["mesa_flexora", "cadeira_flexora_sentada"] },
     { padrao: "flexao_plantar", prefer: ["panturrilha_sentado", "panturrilha_pe", "panturrilha_leg_press"] },
   ];
@@ -457,10 +457,24 @@ export type ContextoEscolha = {
   academia?: Set<string>;
   /** Quantas vezes cada exercício já entrou nesta fase do plano: −2 por vez, pra variar entre opções parecidas. */
   jaNoPlano?: Map<string, number>;
+  /** Exercícios da variante irmã do mesmo tipo de treino (Lower A ao montar o Lower B). */
+  naVarianteIrma?: Set<string>;
 };
 
 /** Penalidade por repetir o mesmo exercício em outros treinos da fase (só desempata opções parecidas). */
 const PENALIDADE_REPETICAO = 2;
+/**
+ * Penalidade por repetir no B o que já está no A do mesmo tipo (Lower A × Lower B, Upper A × Upper B).
+ * Variar o exercício entre os treinos da semana distribui o estímulo por regiões diferentes do músculo
+ * (Zabaleta-Korta 2021: agachamento e extensora crescem o quadríceps em regiões diferentes) sem perder
+ * a progressão, que segue em cada exercício. Grande o bastante pra vencer a diferença de qualidade entre
+ * opções de qualidade parecida (máquina × máquina); se a alternativa for bem pior (instável, salto
+ * grande de carga), o mesmo exercício estável continua nos dois.
+ * Iniciante varia menos: repetir o movimento ajuda a aprender a técnica.
+ */
+const PENALIDADE_VARIANTE_IRMA: Record<Experiencia, number> = { iniciante: 4, intermediario: 10, avancado: 12 };
+/** Variar não vale trocar por algo bem menos estável/progressível: diferença máxima de qualidade aceita. */
+const PERDA_MAX_QUALIDADE_AO_VARIAR = 2;
 
 /** Bônus da posição na lista `prefer` do slot: só desempate (0–3), não decide mais sozinho. */
 function bonusPrefer(slot: Slot, id: string): number {
@@ -522,6 +536,7 @@ function scoreExercise(
 
   // Já está em outro treino da fase: desce um pouco (variar ângulo quando a qualidade é parecida).
   score -= PENALIDADE_REPETICAO * (ctx.jaNoPlano?.get(ex.id) ?? 0);
+  if (ctx.naVarianteIrma?.has(ex.id)) score -= PENALIDADE_VARIANTE_IRMA[ctx.nivel ?? "intermediario"];
 
   // Histórico (só ao refazer o plano): já fez e evolui sobe; travado desce; dor recente afunda.
   score += ctx.historico?.get(ex.id) ?? 0;
@@ -546,6 +561,24 @@ function pickForSlot(
   restr: Set<RestricaoKey>,
   used: Set<string>,
   ctx: ContextoEscolha = {},
+): Exercicio | null {
+  const variando = melhorParaSlot(slot, catalog, equips, restr, used, ctx);
+  if (!ctx.naVarianteIrma?.size) return variando;
+  // Variar entre A e B só quando a alternativa é quase tão estável e progressível quanto o que já
+  // está no treino irmão. Senão o mesmo exercício bom fica nos dois.
+  const semVariar = melhorParaSlot(slot, catalog, equips, restr, used, { ...ctx, naVarianteIrma: undefined });
+  if (!variando || !semVariar || variando.id === semVariar.id) return variando ?? semVariar;
+  const q = (e: Exercicio) => qualidadeExercicio(e, ctx.nivel).nota;
+  return q(variando) >= q(semVariar) - PERDA_MAX_QUALIDADE_AO_VARIAR ? variando : semVariar;
+}
+
+function melhorParaSlot(
+  slot: Slot,
+  catalog: Exercicio[],
+  equips: Set<string>,
+  restr: Set<RestricaoKey>,
+  used: Set<string>,
+  ctx: ContextoEscolha,
 ): Exercicio | null {
   // Família já no treino (base ou variação) não entra de novo com outro nome.
   const familia = (e: Pick<Exercicio, "id" | "base_id">) => e.base_id ?? e.id;
@@ -884,11 +917,17 @@ export function gerarPlanoFromPerfil(
     if (!usoPorVariante.has(variante)) usoPorVariante.set(variante, new Map());
     const usoDaVariante = usoPorVariante.get(variante)!;
     const jaNoPlano = new Map<string, number>();
+    const naVarianteIrma = new Set<string>();
+    const tipo = tipoDoTemplate(tpl.id);
     for (const [v, uso] of usoPorVariante) {
       if (v === variante || !v.startsWith(`${fase}:`)) continue;
-      for (const [id, n] of uso) jaNoPlano.set(id, (jaNoPlano.get(id) ?? 0) + n);
+      const irma = tipoDoTemplate(v.slice(fase.length + 1)) === tipo;
+      for (const [id, n] of uso) {
+        jaNoPlano.set(id, (jaNoPlano.get(id) ?? 0) + n);
+        if (irma) naVarianteIrma.add(id);
+      }
     }
-    const ctxTreino: ContextoEscolha = { ...ctxEscolha, jaNoPlano };
+    const ctxTreino: ContextoEscolha = { ...ctxEscolha, jaNoPlano, naVarianteIrma };
     const prescricoes: Prescricao[] = [];
     let ordem = 1;
 
@@ -1072,10 +1111,16 @@ export function gerarPlanoFromPerfil(
       duracao: (ps: Prescricao[]) => estimateDurationMin(ps.filter((x) => !ehOpcional(x.exercicio_id)), catalog),
       criarPrescricao: (grupo: GrupoMuscular, sess: SessaoParaEquilibrar, series: number) => {
         const used = new Set(sess.prescricoes.map((x) => x.exercicio_id));
+        // O reforço também evita repetir o que já está na variante irmã (Lower A ao reforçar o Lower B).
+        const naVarianteIrma = new Set(
+          paraEquilibrar
+            .filter((o) => o.tipo === sess.tipo && o.id.replace(/\d+$/, "") !== sess.id.replace(/\d+$/, ""))
+            .flatMap((o) => o.prescricoes.map((x) => x.exercicio_id)),
+        );
         // Tenta o slot principal do grupo e, se o exercício dele já está no treino, o reserva.
         for (const slot of [SLOT_REFORCO[grupo], SLOT_REFORCO_2[grupo]]) {
           if (!slot) continue;
-          const ex = pickForSlot(slot, catalog, equips, restr, used, ctxEscolha);
+          const ex = pickForSlot(slot, catalog, equips, restr, used, { ...ctxEscolha, naVarianteIrma });
           if (ex && ex.grupo_primario === grupo) return novaPrescricao(ex, sess.id, series, sess.prescricoes.length + 1, used);
         }
         return null;
