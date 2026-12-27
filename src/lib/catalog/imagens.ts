@@ -122,19 +122,55 @@ export const IMAGEM_ORIGEM: Record<string, string> = {
 };
 
 export const IMAGEM_CREDITO = "Imagem: Free Exercise DB (domínio público)";
+export const FOTO_ACADEMIA_CREDITO = "Foto da sua academia";
+
+/**
+ * Fotos das máquinas da academia do usuário (enviadas por ele em 12/2026), recortadas na máquina,
+ * com quem aparece ao fundo desfocado. Ficam em public/academia/. Só aparecem para quem marcou o
+ * exercício em "Minha academia"; para os outros vale a ilustração do movimento.
+ */
+export const FOTO_ACADEMIA: Record<string, string> = {
+  supino_reto_articulado: "supino-reto-articulado",
+  supino_multi_press: "multi-press",
+  supino_inclinado_multi_press: "multi-press",
+  desenvolvimento_multi_press: "multi-press",
+  supino_inclinado_articulado: "multi-press",
+  supino_declinado_articulado: "supino-declinado-articulado",
+  remada_vertical_neutra: "remada-vertical",
+  remada_vertical_aberta: "remada-vertical",
+  remada_apoiada_articulada: "remada-apoiada-articulada",
+  remada_apoiada_articulada_unilateral: "remada-apoiada-articulada",
+  remada_baixa_articulada: "remada-baixa-articulada",
+  puxada_articulada: "puxada-articulada",
+  puxada_articulada_unilateral: "puxada-articulada",
+  elevacao_lateral_maquina: "elevacao-lateral-maquina",
+  mergulho_sentado_articulado: "mergulho-sentado-articulado",
+};
+
+export function arquivoFotoAcademia(id: string): string | null {
+  const f = FOTO_ACADEMIA[id];
+  return f ? `/academia/${f}.webp` : null;
+}
 
 export function arquivoImagem(id: string): string {
   return `/exercicios/${id.replace(/_/g, "-")}.webp`;
 }
 
-export type ImagemExercicio = { src: string; alt: string; origem: "propria" | "base" } | null;
+export type ImagemExercicio = { src: string; alt: string; origem: "propria" | "base" | "academia" } | null;
 
+/**
+ * Imagem do exercício. Com `academia` (ids marcados em "Minha academia"), a foto da máquina da
+ * academia do usuário vem primeiro; senão, a ilustração própria ou a do exercício-base.
+ */
 export function imagemDoExercicio(
   ref: string | Pick<Exercicio, "id" | "nome" | "base_id">,
   catalog: Pick<Exercicio, "id" | "nome" | "base_id">[] = CATALOG_EXERCICIOS,
+  academia?: readonly string[] | null,
 ): ImagemExercicio {
   const ex = typeof ref === "string" ? catalog.find((e) => e.id === ref) ?? CATALOG_EXERCICIOS.find((e) => e.id === ref) : ref;
   if (!ex) return null;
+  const foto = academia?.includes(ex.id) ? arquivoFotoAcademia(ex.id) : null;
+  if (foto) return { src: foto, alt: `${ex.nome}: a máquina da sua academia`, origem: "academia" };
   const alt = `Como fazer: ${ex.nome} (posição inicial e final)`;
   if (IMAGEM_ORIGEM[ex.id]) return { src: arquivoImagem(ex.id), alt, origem: "propria" };
   const baseId = ex.base_id ?? CATALOG_EXERCICIOS.find((e) => e.id === ex.id)?.base_id;

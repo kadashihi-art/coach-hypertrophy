@@ -150,3 +150,25 @@ Não achei imagem livre que fosse fiel ao movimento, então preferi o placeholde
 Observação: "Sumô com halter (foco em adutores)" usa o mesmo arquivo do agachamento sumô (Plie_Dumbbell_Squat), copiado com o nome próprio.
 
 Sem foto fiel (placeholder): hip thrust com halter, flexora deitado com halter, flexão pike, panturrilha no degrau com peso do corpo, rosca e remada com elástico.
+
+## Fotos da sua academia
+
+Fotos das máquinas que o usuário mandou (12/2026), em `public/academia/`. Cada uma foi recortada na máquina, teve quem aparece ao fundo desfocado e saiu sem metadados (sem EXIF/GPS), em WebP de 800 px de altura.
+
+- Só aparecem para quem marcou o exercício em **Você → Minha academia** (`perfil.maquinas_academia`). Para os outros, vale a ilustração do movimento.
+- Ao ampliar, quando o exercício também tem ilustração, aparecem as duas: a máquina da academia e o movimento.
+- Mapa em `FOTO_ACADEMIA` (`src/lib/catalog/imagens.ts`); o `smoke:imagens` confere exercícios, arquivos e a regra de só mostrar com o aparelho marcado.
+
+| Exercícios | Arquivo |
+|---|---|
+| Supino reto articulado (supino sentado) | `supino-reto-articulado.webp` |
+| Supino reto, inclinado e desenvolvimento na multi press; supino inclinado articulado | `multi-press.webp` |
+| Supino declinado articulado | `supino-declinado-articulado.webp` |
+| Remada vertical (pegada neutra e aberta) | `remada-vertical.webp` |
+| Remada apoiada articulada (bilateral e unilateral) | `remada-apoiada-articulada.webp` |
+| Remada baixa articulada | `remada-baixa-articulada.webp` |
+| Puxada articulada (bilateral e unilateral) | `puxada-articulada.webp` |
+| Elevação lateral na máquina | `elevacao-lateral-maquina.webp` |
+| Paralela sentada articulada | `mergulho-sentado-articulado.webp` |
+
+Ficaram de fora a máquina amarela da Conexão Fitness (rolo perto do chão) e a de dois rolos, que não foram identificadas com certeza.

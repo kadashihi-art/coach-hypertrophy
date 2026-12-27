@@ -2,7 +2,7 @@
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { CATALOG_EXERCICIOS } from "../src/lib/catalog/exercicios";
-import { IMAGEM_ORIGEM, arquivoImagem, imagemDoExercicio } from "../src/lib/catalog/imagens";
+import { FOTO_ACADEMIA, IMAGEM_ORIGEM, arquivoFotoAcademia, arquivoImagem, imagemDoExercicio } from "../src/lib/catalog/imagens";
 
 let fail = 0;
 const ok = (c: boolean, m: string) => { if (!c) { console.log("FAIL " + m); fail++; } };
@@ -33,6 +33,18 @@ for (const e of CATALOG_EXERCICIOS) {
 }
 ok(imagemDoExercicio("leg_press_45")?.src === arquivoImagem("leg_press"), "variação sem imagem própria usa a da base");
 ok(imagemDoExercicio("id_que_nao_existe") === null, "id desconhecido cai no placeholder");
+// Fotos da academia do usuário: exercício existe, arquivo existe e é leve, só aparece com o aparelho marcado.
+for (const id of Object.keys(FOTO_ACADEMIA)) {
+  ok(ids.has(id), `foto da academia para exercício inexistente: ${id}`);
+  const f = join(process.cwd(), "public", arquivoFotoAcademia(id)!);
+  ok(existsSync(f), `foto da academia não existe: ${f}`);
+  if (existsSync(f)) ok(statSync(f).size < 80_000, `foto da academia grande demais: ${f}`);
+  const com = imagemDoExercicio(id, undefined, [id]);
+  ok(com?.origem === "academia" && com.src === arquivoFotoAcademia(id), `${id}: com o aparelho marcado, mostra a foto da academia`);
+  ok(imagemDoExercicio(id)?.origem !== "academia", `${id}: sem marcar, não mostra a foto da academia`);
+  ok(imagemDoExercicio(id, undefined, ["outro"])?.origem !== "academia", `${id}: marcar outro aparelho não mostra a foto`);
+}
+ok(imagemDoExercicio("puxada_articulada", undefined, ["puxada_articulada"])?.alt.includes("sua academia") ?? false, "alt diz que é a máquina da academia");
 console.log(`Imagem própria: ${propria} · da base: ${base} · placeholder: ${ph} · total: ${CATALOG_EXERCICIOS.length}`);
 console.log(fail ? `FALHOU (${fail})` : "OK smoke:imagens");
 process.exit(fail ? 1 : 0);
