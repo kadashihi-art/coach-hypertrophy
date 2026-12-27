@@ -44,7 +44,7 @@ export function alternarAparelho(atual: string[] | undefined, id: string): strin
  * Aparelhos que o usuário mostrou nas fotos da academia (dez/2026): Multi Press, Peck Deck,
  * crossover, supino sentado articulado, supino declinado articulado, supino inclinado articulado, supino guiado (Smith) com
  * banco regulável, Vertical Row, remadas articuladas, paralela sentada, banco Scott e rosca Scott
- * articulada, puxada articulada (e unilateral), elevação lateral na máquina. Só um atalho de "marcar todos": nada é marcado sozinho.
+ * articulada, puxada articulada (e unilateral), pullover na máquina. Só um atalho de "marcar todos": nada é marcado sozinho.
  */
 export const APARELHOS_DAS_FOTOS: string[] = [
   "supino_multi_press",
@@ -67,7 +67,7 @@ export const APARELHOS_DAS_FOTOS: string[] = [
   "remada_baixa_articulada",
   "puxada_articulada",
   "puxada_articulada_unilateral",
-  "elevacao_lateral_maquina",
+  "pullover_maquina",
   "mergulho_sentado_articulado",
   "rosca_scott",
   "rosca_scott_halter",

@@ -53,6 +53,7 @@ const DEFS: Def[] = [
   { id: "remada_apoiada_articulada", base: "remada_apoiada_peito", nome: "Remada articulada apoiada no peito", variacao: "articulada com anilhas" },
   { id: "remada_apoiada_articulada_unilateral", base: "remada_apoiada_peito", nome: "Remada articulada apoiada unilateral", variacao: "articulada, um braço por vez", unilateral: true },
   { id: "remada_baixa_articulada", base: "remada_cabo", nome: "Remada baixa articulada (com anilhas)", variacao: "articulada com anilhas", equipamento: "maquina" },
+  { id: "pullover_maquina", base: "pullover_cabo", nome: "Pullover na máquina", variacao: "máquina, rolos nos cotovelos", equipamento: "maquina" },
   { id: "puxada_articulada_unilateral", base: "puxada_articulada", nome: "Puxada articulada unilateral", variacao: "um braço por vez", unilateral: true },
   { id: "puxada_unilateral_cabo", base: "puxada_frontal", nome: "Puxada unilateral no cabo", variacao: "unilateral", unilateral: true },
   // Ombros

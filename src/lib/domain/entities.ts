@@ -36,6 +36,11 @@ export const PerfilSchema = z.object({
    * e não muda o plano. Ausente/vazio = igual a antes.
    */
   maquinas_academia: z.array(z.string()).max(400).optional(),
+  /**
+   * Máquina da academia que o usuário usa em cada exercício (id do exercício → foto em
+   * public/academia/). Só muda a imagem mostrada; não muda plano nem carga.
+   */
+  foto_maquina: z.record(z.string().max(80), z.string().max(80)).optional(),
   restricoes: z.array(z.string()).default([]),
   objetivo: ObjetivoSchema.default("hipertrofia"),
   /** Estilo de split escolhido pelo usuário (auto = motor decide). */
