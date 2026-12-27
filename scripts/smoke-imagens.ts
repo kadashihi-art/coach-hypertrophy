@@ -2,7 +2,7 @@
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { CATALOG_EXERCICIOS } from "../src/lib/catalog/exercicios";
-import { FOTO_ACADEMIA, IMAGEM_ORIGEM, arquivoFotoAcademia, arquivoImagem, imagemDoExercicio } from "../src/lib/catalog/imagens";
+import { FOTO_ACADEMIA, IMAGEM_ORIGEM, SEM_FOTO_MAQUINA, arquivoFotoAcademia, opcoesFotoMaquina, arquivoImagem, imagemDoExercicio } from "../src/lib/catalog/imagens";
 
 let fail = 0;
 const ok = (c: boolean, m: string) => { if (!c) { console.log("FAIL " + m); fail++; } };
@@ -45,6 +45,21 @@ for (const id of Object.keys(FOTO_ACADEMIA)) {
   ok(imagemDoExercicio(id, undefined, ["outro"])?.origem !== "academia", `${id}: marcar outro aparelho não mostra a foto`);
 }
 ok(imagemDoExercicio("puxada_articulada", undefined, ["puxada_articulada"])?.alt.includes("sua academia") ?? false, "alt diz que é a máquina da academia");
+// "Qual máquina você usa?": exercício genérico pode usar a foto de uma máquina do mesmo movimento.
+{
+  const op = opcoesFotoMaquina("remada_maquina").map((o) => o.chave).sort();
+  ok(JSON.stringify(op) === JSON.stringify(["remada-apoiada-articulada", "remada-baixa-articulada", "remada-vertical"]), `remada máquina → 3 remadas da academia (${op.join(", ")})`);
+  ok(opcoesFotoMaquina("supino_maquina").some((o) => o.chave === "supino-reto-articulado"), "supino na máquina → supino sentado da academia");
+  ok(opcoesFotoMaquina("puxada_frontal").some((o) => o.chave === "puxada-articulada"), "puxada frontal → puxada articulada");
+  ok(opcoesFotoMaquina("puxada_frontal").some((o) => o.chave === "pullover-maquina"), "puxada frontal → pullover (mesmo movimento: costas, puxar de cima)");
+  ok(opcoesFotoMaquina("elevacao_lateral_maquina").length === 0, "elevação lateral: nenhuma foto de máquina de costas");
+  ok(opcoesFotoMaquina("hack_squat").length === 0, "hack: sem foto da academia");
+  const esc = imagemDoExercicio("remada_maquina", undefined, [], { remada_maquina: "remada-baixa-articulada" });
+  ok(esc?.origem === "academia" && esc.src === "/academia/remada-baixa-articulada.webp", "escolha do usuário mostra a foto escolhida");
+  ok(imagemDoExercicio("remada_maquina")?.origem === "propria", "sem escolha: ilustração");
+  ok(imagemDoExercicio("remada_maquina", undefined, [], { remada_maquina: "nao-existe" })?.origem === "propria", "escolha inválida: ilustração");
+  ok(imagemDoExercicio("puxada_articulada", undefined, ["puxada_articulada"], { puxada_articulada: SEM_FOTO_MAQUINA })?.origem !== "academia", "'Nenhuma dessas' tira a foto mesmo com o aparelho marcado");
+}
 console.log(`Imagem própria: ${propria} · da base: ${base} · placeholder: ${ph} · total: ${CATALOG_EXERCICIOS.length}`);
 console.log(fail ? `FALHOU (${fail})` : "OK smoke:imagens");
 process.exit(fail ? 1 : 0);

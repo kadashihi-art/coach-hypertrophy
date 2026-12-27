@@ -157,6 +157,7 @@ Fotos das máquinas que o usuário mandou (12/2026), em `public/academia/`. Cada
 
 - Só aparecem para quem marcou o exercício em **Você → Minha academia** (`perfil.maquinas_academia`). Para os outros, vale a ilustração do movimento.
 - Ao ampliar, quando o exercício também tem ilustração, aparecem as duas: a máquina da academia e o movimento.
+- **Qual máquina você usa?** Exercício com nome genérico ("Remada máquina", "Supino na máquina", "Puxada frontal") não tem foto fixa: ao ampliar a imagem no treino, a pessoa escolhe entre as fotos de máquinas do mesmo movimento e músculo (`opcoesFotoMaquina`) ou "Nenhuma dessas". A escolha fica em `perfil.foto_maquina` e só muda a imagem, nunca o plano ou a carga.
 - Mapa em `FOTO_ACADEMIA` (`src/lib/catalog/imagens.ts`); o `smoke:imagens` confere exercícios, arquivos e a regra de só mostrar com o aparelho marcado.
 
 | Exercícios | Arquivo |
@@ -168,7 +169,9 @@ Fotos das máquinas que o usuário mandou (12/2026), em `public/academia/`. Cada
 | Remada apoiada articulada (bilateral e unilateral) | `remada-apoiada-articulada.webp` |
 | Remada baixa articulada | `remada-baixa-articulada.webp` |
 | Puxada articulada (bilateral e unilateral) | `puxada-articulada.webp` |
-| Elevação lateral na máquina | `elevacao-lateral-maquina.webp` |
+| Pullover na máquina (costas) | `pullover-maquina.webp` |
 | Paralela sentada articulada | `mergulho-sentado-articulado.webp` |
+
+A máquina de rolos nos cotovelos (Kikos, pino), que no início entrou como elevação lateral, é de costas: virou **Pullover na máquina** (variação do pullover no cabo).
 
 Ficaram de fora a máquina amarela da Conexão Fitness (rolo perto do chão) e a de dois rolos, que não foram identificadas com certeza.

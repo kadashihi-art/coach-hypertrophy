@@ -143,13 +143,50 @@ export const FOTO_ACADEMIA: Record<string, string> = {
   remada_baixa_articulada: "remada-baixa-articulada",
   puxada_articulada: "puxada-articulada",
   puxada_articulada_unilateral: "puxada-articulada",
-  elevacao_lateral_maquina: "elevacao-lateral-maquina",
+  pullover_maquina: "pullover-maquina",
   mergulho_sentado_articulado: "mergulho-sentado-articulado",
 };
 
+/** Nome de cada foto da academia, para escolher "qual máquina você usa". */
+export const ROTULO_FOTO_ACADEMIA: Record<string, string> = {
+  "supino-reto-articulado": "Supino sentado (pino)",
+  "multi-press": "Multi press (banco regulável)",
+  "supino-declinado-articulado": "Supino declinado articulado",
+  "remada-vertical": "Remada vertical (apoio no peito, pino)",
+  "remada-apoiada-articulada": "Remada apoiada articulada (anilhas)",
+  "remada-baixa-articulada": "Remada baixa articulada (Conexão Fitness)",
+  "puxada-articulada": "Puxada articulada (anilhas)",
+  "pullover-maquina": "Pullover na máquina (costas)",
+  "mergulho-sentado-articulado": "Paralela sentada articulada",
+};
+
+const srcFoto = (chave: string) => `/academia/${chave}.webp`;
+/** Escolha "nenhuma máquina": volta para a ilustração do movimento. */
+export const SEM_FOTO_MAQUINA = "nenhuma";
+
 export function arquivoFotoAcademia(id: string): string | null {
   const f = FOTO_ACADEMIA[id];
-  return f ? `/academia/${f}.webp` : null;
+  return f ? srcFoto(f) : null;
+}
+
+export type OpcaoFotoMaquina = { chave: string; rotulo: string; src: string };
+
+/**
+ * Fotos da academia que servem para o exercício: as de máquinas do mesmo movimento e músculo
+ * (ex.: "Remada máquina" → remada vertical, apoiada ou baixa). A pessoa escolhe qual usa.
+ */
+export function opcoesFotoMaquina(
+  ref: string | Pick<Exercicio, "id" | "padrao" | "grupo_primario">,
+  catalog: Pick<Exercicio, "id" | "padrao" | "grupo_primario">[] = CATALOG_EXERCICIOS,
+): OpcaoFotoMaquina[] {
+  const ex = typeof ref === "string" ? catalog.find((e) => e.id === ref) ?? CATALOG_EXERCICIOS.find((e) => e.id === ref) : ref;
+  if (!ex) return [];
+  const chaves = new Set<string>();
+  for (const [id, chave] of Object.entries(FOTO_ACADEMIA)) {
+    const m = CATALOG_EXERCICIOS.find((e) => e.id === id);
+    if (m && m.padrao === ex.padrao && m.grupo_primario === ex.grupo_primario) chaves.add(chave);
+  }
+  return [...chaves].map((chave) => ({ chave, rotulo: ROTULO_FOTO_ACADEMIA[chave] ?? chave, src: srcFoto(chave) }));
 }
 
 export function arquivoImagem(id: string): string {
@@ -166,10 +203,20 @@ export function imagemDoExercicio(
   ref: string | Pick<Exercicio, "id" | "nome" | "base_id">,
   catalog: Pick<Exercicio, "id" | "nome" | "base_id">[] = CATALOG_EXERCICIOS,
   academia?: readonly string[] | null,
+  /** Máquina escolhida pelo usuário para o exercício (perfil.foto_maquina). */
+  escolhas?: Readonly<Record<string, string>> | null,
 ): ImagemExercicio {
   const ex = typeof ref === "string" ? catalog.find((e) => e.id === ref) ?? CATALOG_EXERCICIOS.find((e) => e.id === ref) : ref;
   if (!ex) return null;
-  const foto = academia?.includes(ex.id) ? arquivoFotoAcademia(ex.id) : null;
+  const escolhida = escolhas?.[ex.id];
+  const foto =
+    escolhida === SEM_FOTO_MAQUINA
+      ? null
+      : escolhida && ROTULO_FOTO_ACADEMIA[escolhida]
+      ? srcFoto(escolhida)
+      : academia?.includes(ex.id)
+        ? arquivoFotoAcademia(ex.id)
+        : null;
   if (foto) return { src: foto, alt: `${ex.nome}: a máquina da sua academia`, origem: "academia" };
   const alt = `Como fazer: ${ex.nome} (posição inicial e final)`;
   if (IMAGEM_ORIGEM[ex.id]) return { src: arquivoImagem(ex.id), alt, origem: "propria" };
