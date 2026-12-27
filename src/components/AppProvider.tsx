@@ -1412,6 +1412,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }
 
+/** Igual a useApp, mas devolve null fora do AppProvider (componentes visuais reaproveitados). */
+export function useAppOpcional() {
+  return useContext(AppCtx);
+}
+
 export function useApp() {
   const ctx = useContext(AppCtx);
   if (!ctx) throw new Error("useApp fora de AppProvider");
