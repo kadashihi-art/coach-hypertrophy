@@ -26,6 +26,7 @@ import { avisoSaltoCarga, cargaMaxKg, LIMITES_ENTRADA, validarCarga, validarReps
 import { hojeIsoSaoPaulo, proximaSessao } from "@/lib/plan/proxima-sessao";
 import { treinoAbertoAntigo } from "@/lib/treino/sessao-aberta";
 import { RestTimerPill, useRestTimer } from "@/components/RestTimer";
+import { tocar } from "@/lib/som/motor";
 import { EditarDuranteTreinoSheet } from "@/components/EditarDuranteTreinoSheet";
 import { Passo } from "@/components/EditarTreinoSheet";
 import { TecnicaNaSerie } from "@/components/TecnicaPicker";
@@ -459,7 +460,9 @@ export default function TreinoPage() {
         : {}),
     }, { ancorar: false });
     const proxima = proximaFase(presc, prep, [...seriesDone, { tipo_serie: tipo }]);
-    if (inReps && inRir && tipo !== "aquecimento" && tipo !== "feeder") {
+    const naMeta = inReps && inRir && tipo !== "aquecimento" && tipo !== "feeder";
+    tocar(naMeta ? "meta" : "serie");
+    if (naMeta) {
       setHitFlash(true);
       if (hitTimer.current) window.clearTimeout(hitTimer.current);
       hitTimer.current = window.setTimeout(() => setHitFlash(false), 300);
@@ -507,6 +510,7 @@ export default function TreinoPage() {
   }
 
   function finalizar() {
+    tocar("treino");
     finishSession();
     router.push("/treino/feedback");
   }

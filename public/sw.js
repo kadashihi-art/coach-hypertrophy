@@ -1,7 +1,7 @@
 /* Coach Hypertrophy — SW mínimo (installability + shell cache).
  * Não cacheia /api/auth/* nem APIs autenticadas de forma agressiva.
  */
-const CACHE = "ch-shell-v3";
+const CACHE = "ch-shell-v4";
 const PRECACHE = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -100,7 +100,7 @@ self.addEventListener("message", (event) => {
   const d = event.data || {};
   if (d.type === "rest-cancel") { event.waitUntil(restCancel()); return; }
   if (d.type !== "rest-schedule" || typeof d.endAt !== "number") return;
-  const opts = { body: d.body || "", tag: REST_TAG, renotify: true, vibrate: [120, 60, 120], icon: "/icons/icon-192.png", badge: "/icons/icon-192.png" };
+  const opts = { body: d.body || "", tag: REST_TAG, renotify: true, silent: false, vibrate: [220, 90, 220, 90, 450], icon: "/icons/icon-192.png", badge: "/icons/icon-192.png" };
   event.waitUntil((async () => {
     await restCancel();
     // Notification Triggers (Chrome com flag/origin trial): agenda no sistema, sobrevive ao SW dormir.
