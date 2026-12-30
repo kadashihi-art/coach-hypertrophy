@@ -11,6 +11,7 @@ import { signOut, useSession } from "next-auth/react";
 import { useApp } from "@/components/AppProvider";
 import { Badge, Button, Card, EvidenciaBadge, NumStepper, SectionTitle } from "@/components/ui";
 import { BackupDados } from "@/components/BackupDados";
+import { PrefSomCard } from "@/components/PrefSomCard";
 import type { Equipamento, Experiencia, GrupoOpcional, Objetivo, Perfil, PlanoRacional } from "@/lib/domain";
 import { CATALOG_EXERCICIOS } from "@/lib/catalog/exercicios";
 import { gerarProposta } from "@/lib/plan/negociacao";
@@ -514,6 +515,9 @@ export default function PerfilPage() {
           flash={flash === "extras"}
         />
       </Card>
+
+      <SectionTitle title="Sons e vibração" />
+      <PrefSomCard />
 
       <SectionTitle title="Seu plano" />
       <Card className="mb-4 !py-1" data-testid="voce-plano">

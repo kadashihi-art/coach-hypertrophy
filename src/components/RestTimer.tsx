@@ -2,11 +2,13 @@
 /**
  * Cronômetro de descanso do logger (pill sticky no rodapé).
  * Tempo vem de endAt (timestamp) persistido em localStorage — continua certo em background.
- * Fim: vibração + bip curto (WebAudio) + flash. Tela bloqueada: notificação via service worker
+ * Som (src/lib/som/motor.ts): aviso aos 10 s, bipes 3-2-1 e sino no fim, agendados no áudio com
+ * precisão; vibração junto. Fim também tem flash. Tela bloqueada: notificação via service worker
  * (Notification Triggers onde existir; senão o SW tenta agendar enquanto estiver vivo).
  */
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { agendarDescanso, cancelarDescanso, destravarAudio, instalarDestravarAudio, tocarFimAgora, EVENTO_PREF_SOM } from "@/lib/som/motor";
 import {
   PASSO_AJUSTE_S,
   REST_STORAGE_KEY,
@@ -24,47 +26,6 @@ import {
 
 function semMovimento(): boolean {
   return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-}
-
-let audioCtx: AudioContext | null = null;
-/** Precisa ser chamado num gesto (ex.: registrar série) pro iOS liberar o áudio. */
-function destravarAudio() {
-  try {
-    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AC) return;
-    audioCtx ??= new AC();
-    if (audioCtx.state === "suspended") void audioCtx.resume();
-  } catch {
-    /* sem áudio */
-  }
-}
-function bip() {
-  const ctx = audioCtx;
-  if (!ctx) return;
-  try {
-    const t = ctx.currentTime;
-    [0, 0.18].forEach((d, i) => {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = "sine";
-      o.frequency.value = i ? 1320 : 880;
-      g.gain.setValueAtTime(0.0001, t + d);
-      g.gain.exponentialRampToValueAtTime(0.25, t + d + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.16);
-      o.connect(g).connect(ctx.destination);
-      o.start(t + d);
-      o.stop(t + d + 0.18);
-    });
-  } catch {
-    /* ignore */
-  }
-}
-function vibrar() {
-  try {
-    navigator.vibrate?.([120, 60, 120]);
-  } catch {
-    /* ignore */
-  }
 }
 
 async function swPost(msg: unknown) {
@@ -120,14 +81,37 @@ export function useRestTimer() {
     return () => window.clearInterval(id);
   }, [timer]);
 
-  // Fim natural: vibra + bip uma vez por endAt
+  // Avisos sonoros agendados pro descanso atual; refaz ao mudar o tempo, ao voltar pro app
+  // (o áudio pode ter sido suspenso) e ao mudar as preferências de som.
+  const agendadoPara = useRef<number | null>(null);
+  const [versaoSom, setVersaoSom] = useState(0);
+  useEffect(() => {
+    instalarDestravarAudio();
+    const refazer = () => setVersaoSom((v) => v + 1);
+    const onVis = () => document.visibilityState === "visible" && refazer();
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener(EVENTO_PREF_SOM, refazer);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener(EVENTO_PREF_SOM, refazer);
+    };
+  }, []);
+  useEffect(() => {
+    if (!timer || timer.pulado || timer.endAt <= Date.now()) {
+      cancelarDescanso();
+      agendadoPara.current = null;
+      return;
+    }
+    agendadoPara.current = agendarDescanso(timer.endAt, timer.totalMs / 1000) ? timer.endAt : null;
+  }, [timer, versaoSom]);
+  useEffect(() => () => cancelarDescanso(), []);
+
+  // Fim natural sem som agendado (áudio ainda travado): toca o fim na hora, uma vez por endAt.
   useEffect(() => {
     if (!timer || timer.pulado || timer.endAt > agora || avisado.current === timer.endAt) return;
     avisado.current = timer.endAt;
-    if (agora - timer.endAt < 5000) {
-      vibrar();
-      bip();
-    }
+    if (agendadoPara.current === timer.endAt) return;
+    if (agora - timer.endAt < 5000) tocarFimAgora();
   }, [timer, agora]);
 
   return {
