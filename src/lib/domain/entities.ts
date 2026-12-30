@@ -62,7 +62,7 @@ export const PerfilSchema = z.object({
    * Grupos opcionais (abdômen, antebraço, abdutores, adutores) que o usuário quer no plano.
    * Ausente = o gerador não inclui nenhum (splits iguais aos de antes).
    */
-  grupos_opcionais: z.array(GruposOpcionaisSchema).max(4).optional(),
+  grupos_opcionais: z.array(GruposOpcionaisSchema).max(5).optional(),
   /**
    * Músculos prioritários (até 3): o gerador dá +4 séries semanais (até 20), põe o composto deles
    * primeiro no treino e, sem tempo sobrando, tira de um grupo não prioritário que segue acima do piso.

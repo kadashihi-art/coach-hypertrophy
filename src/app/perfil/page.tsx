@@ -11,7 +11,7 @@ import { signOut, useSession } from "next-auth/react";
 import { useApp } from "@/components/AppProvider";
 import { Badge, Button, Card, EvidenciaBadge, NumStepper, SectionTitle } from "@/components/ui";
 import { BackupDados } from "@/components/BackupDados";
-import type { Equipamento, Experiencia, Objetivo, Perfil, PlanoRacional } from "@/lib/domain";
+import type { Equipamento, Experiencia, GrupoOpcional, Objetivo, Perfil, PlanoRacional } from "@/lib/domain";
 import { CATALOG_EXERCICIOS } from "@/lib/catalog/exercicios";
 import { gerarProposta } from "@/lib/plan/negociacao";
 import { racionalDoPlano } from "@/lib/plan/racional";
@@ -31,7 +31,8 @@ type Campo =
   | "cardio"
   | "equipamentos"
   | "restricoes"
-  | "objetivo";
+  | "objetivo"
+  | "extras";
 
 const MUDA_PLANO: Record<Campo, boolean> = {
   peso: false,
@@ -45,6 +46,7 @@ const MUDA_PLANO: Record<Campo, boolean> = {
   equipamentos: true,
   restricoes: true,
   objetivo: true,
+  extras: true,
 };
 
 const TITULO: Record<Campo, string> = {
@@ -59,7 +61,17 @@ const TITULO: Record<Campo, string> = {
   equipamentos: "Equipamentos",
   restricoes: "Lesões / limitações",
   objetivo: "Objetivo",
+  extras: "Músculos extras",
 };
+
+/** Grupos que só entram no plano se a pessoa pedir (GRUPOS_OPCIONAIS). */
+const EXTRAS: Array<{ g: GrupoOpcional; t: string; d: string }> = [
+  { g: "abdomen", t: "Abdômen", d: "~9 séries/semana, no fim dos treinos de Upper" },
+  { g: "antebracos", t: "Antebraço", d: "~8 séries/semana, no fim dos treinos de Upper" },
+  { g: "trapezio", t: "Trapézio", d: "Encolhimento, 2 séries/semana" },
+  { g: "abdutores", t: "Abdutores", d: "Cadeira abdutora, 2 séries/semana" },
+  { g: "adutores", t: "Adutores", d: "Cadeira adutora, 2 séries/semana" },
+];
 
 const EQUIPS: Equipamento[] = ["barra", "halteres", "maquina", "cabo", "peso_corporal", "banco", "rack"];
 const RESTRICOES = ["ombro", "lombar", "joelho", "punho"] as const;
@@ -115,6 +127,7 @@ type Rascunho = Pick<
   | "equipamentos"
   | "restricoes"
   | "objetivo"
+  | "grupos_opcionais"
 >;
 
 function patchDoCampo(c: Campo, r: Rascunho): Partial<Perfil> {
@@ -141,6 +154,9 @@ function patchDoCampo(c: Campo, r: Rascunho): Partial<Perfil> {
       return { restricoes: r.restricoes };
     case "objetivo":
       return { objetivo: r.objetivo };
+    case "extras":
+      // Mesma ordem sempre, pra "nada mudou" comparar certo.
+      return { grupos_opcionais: EXTRAS.map((x) => x.g).filter((g) => (r.grupos_opcionais ?? []).includes(g)) };
   }
 }
 
@@ -230,6 +246,7 @@ export default function PerfilPage() {
       equipamentos: [...perfil.equipamentos],
       restricoes: [...perfil.restricoes],
       objetivo: perfil.objetivo,
+      grupos_opcionais: [...(perfil.grupos_opcionais ?? [])],
     });
     setAjuste(null);
     setCampo(c);
@@ -429,6 +446,30 @@ export default function PerfilPage() {
             ))}
           </div>
         );
+      case "extras": {
+        const sel = d.grupos_opcionais ?? [];
+        return (
+          <div className="grid gap-2">
+            <p className="text-xs text-muted">Entram no fim do treino, sem tirar séries dos seus músculos principais.</p>
+            {EXTRAS.map((x) => {
+              const on = sel.includes(x.g);
+              return (
+                <button
+                  key={x.g}
+                  type="button"
+                  aria-pressed={on}
+                  data-testid={`extra-${x.g}`}
+                  onClick={() => set({ grupos_opcionais: on ? sel.filter((g) => g !== x.g) : [...sel, x.g] })}
+                  className={`motion-press rounded-2xl border px-4 py-3 text-left ${on ? "border-accent bg-[rgba(184,255,60,.10)]" : "border-border bg-surface"}`}
+                >
+                  <p className={`text-sm font-semibold ${on ? "text-accent" : ""}`}>{x.t}</p>
+                  <p className="text-xs text-muted">{x.d}</p>
+                </button>
+              );
+            })}
+          </div>
+        );
+      }
     }
   }
 
@@ -466,6 +507,12 @@ export default function PerfilPage() {
         <Linha label="Minutos / sessão" valor={`${perfil.minutos_por_sessao} min`} onClick={() => abrir("minutos")} flash={flash === "minutos"} />
         <Linha label="Nível" valor={EXP_LABEL[perfil.experiencia]} onClick={() => abrir("experiencia")} flash={flash === "experiencia"} />
         <Linha label="Cardio / semana" valor={`${perfil.cardio_min_semana ?? 0} min`} onClick={() => abrir("cardio")} flash={flash === "cardio"} />
+        <Linha
+          label="Músculos extras"
+          valor={perfil.grupos_opcionais?.length ? EXTRAS.filter((x) => perfil.grupos_opcionais!.includes(x.g)).map((x) => x.t).join(", ") : "nenhum"}
+          onClick={() => abrir("extras")}
+          flash={flash === "extras"}
+        />
       </Card>
 
       <SectionTitle title="Seu plano" />
