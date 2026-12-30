@@ -40,6 +40,7 @@ const PerfilPatchSchema = z.object({
   prioridades_musculares: PerfilSchema.shape.prioridades_musculares,
   prioridade_motivo: PerfilSchema.shape.prioridade_motivo,
   ajuste_volume_musculo: PerfilSchema.shape.ajuste_volume_musculo,
+  grupos_opcionais: PerfilSchema.shape.grupos_opcionais,
   sexo: PerfilSchema.shape.sexo,
   idade: PerfilSchema.shape.idade,
   onboarding_concluido: z.boolean().optional(),

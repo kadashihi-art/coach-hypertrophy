@@ -29,7 +29,7 @@ import { garantirCobertura } from "./cobertura-exercicios";
 import { bonusHipertrofia, ESTUDOS, MERITO, refCurta, REGRAS_COBERTURA } from "./evidencia-exercicio";
 import { pontosQualidade, qualidadeExercicio } from "./qualidade-exercicio";
 import { BONUS_ACADEMIA } from "@/lib/catalog/academia";
-import { GRUPOS_OPCIONAIS, incrementoCargaKg, type GrupoOpcional } from "@/lib/domain";
+import { GRUPOS_OPCIONAIS, faixaVolume, incrementoCargaKg, type GrupoOpcional } from "@/lib/domain";
 import { GRUPO_LABEL } from "@/lib/labels";
 import { PARQ_BLOQUEIO_MSG, parqBloqueiaPrescricao } from "./parq";
 import { alvoSemanalGrupo, alvosComAjustePessoal, GRUPOS_PRINCIPAIS, equilibrarVolume, ordenarPorPrioridade, volumeSemanalDasSessoes, type SessaoParaEquilibrar } from "./equilibrar-volume";
@@ -424,7 +424,7 @@ const SLOT_REFORCO_2: Partial<Record<GrupoMuscular, Slot>> = {
 /** Slots dos grupos opcionais (abdômen, antebraço, abdutores e adutores). */
 const SLOT_OPCIONAL: Record<GrupoOpcional, Slot> = {
   abdomen: { padrao: "core_antiextensao", prefer: ["abdominal_cabo", "crunch_maquina", "elevacao_pernas", "prancha"] },
-  antebracos: { padrao: "antebraco_pegada", prefer: ["rosca_inversa", "rosca_punho", "farmer_walk", "rosca_punho_invertida"] },
+  antebracos: { padrao: "antebraco_pegada", prefer: ["rosca_punho", "rosca_punho_invertida", "rosca_inversa", "rosca_punho_cabo", "farmer_walk"] },
   abdutores: { padrao: "abducao_quadril", prefer: ["cadeira_abdutora", "abducao_quadril_polia", "abducao_deitado_lado", "monster_walk"] },
   adutores: { padrao: "aducao_quadril", prefer: ["cadeira_adutora", "aducao_quadril_polia", "agachamento_sumo_adutores", "copenhagen_plank"] },
   trapezio: { padrao: "encolhimento", prefer: ["encolhimento_halteres", "encolhimento_barra", "encolhimento_maquina"] },
@@ -434,17 +434,65 @@ function faseDoTemplate(id: string): string {
   return id.startsWith("f2-") ? "f2" : "f1";
 }
 
-/** Abdômen, abdutores e adutores entram em dia de pernas/full body; antebraço em dia de puxar/superior/full body. 1×/semana por fase. */
-function opcionaisPendentes(perfil: Perfil, tpl: SessaoTemplate, feitos: Set<string>): GrupoOpcional[] {
+/**
+ * Abdômen e antebraço, quando a pessoa pede, são treinados pra crescer, não só manter: ~8–9 séries
+ * por semana (6 no iniciante), divididas entre os treinos que aceitam o grupo, no fim do treino.
+ * Abdutores, adutores e trapézio seguem como extra leve: 2 séries, 1×/semana por fase.
+ */
+const SERIES_SEMANA_OPCIONAL: Partial<Record<GrupoOpcional, Record<Experiencia, number>>> = {
+  abdomen: { iniciante: 6, intermediario: 9, avancado: 9 },
+  antebracos: { iniciante: 6, intermediario: 8, avancado: 8 },
+};
+const MAX_SERIES_OPCIONAL_SESSAO = 4;
+
+/**
+ * Onde cada grupo opcional entra. Com treinos de Upper na fase, abdômen e antebraço vão pro Upper:
+ * o Lower já é longo e cansa o tronco (agachamento, stiff), e o antebraço no fim do Upper não tira
+ * a pegada das remadas e puxadas, que vêm antes. Sem Upper: abdômen no dia de pernas/full body,
+ * antebraço no dia de puxar/full body.
+ */
+function aceitaOpcional(g: GrupoOpcional, tipo: TipoDia, faseTemUpper: boolean): boolean {
+  if ((g === "abdomen" || g === "antebracos") && faseTemUpper) return tipo === "upper";
+  if (g === "antebracos") return tipo === "pull" || tipo === "upper" || tipo === "full";
+  return tipo === "lower" || tipo === "legs" || tipo === "full";
+}
+
+/**
+ * Séries de cada grupo opcional em cada treino da fase (id do template → grupo → séries).
+ * Divide o total da semana entre os treinos compatíveis, no máximo 4 por treino e no mínimo 2.
+ */
+export function distribuirOpcionais(
+  perfil: Pick<Perfil, "grupos_opcionais" | "experiencia">,
+  templateIds: string[],
+): Map<string, Map<GrupoOpcional, number>> {
+  const out = new Map<string, Map<GrupoOpcional, number>>();
   const pedidos = perfil.grupos_opcionais ?? [];
-  if (!pedidos.length) return [];
-  const tipo = tipoDoTemplate(tpl.id);
-  const fase = faseDoTemplate(tpl.id);
-  const out: GrupoOpcional[] = [];
-  if (pedidos.includes("abdomen") && !feitos.has(`${fase}:abdomen`) && (tipo === "lower" || tipo === "legs" || tipo === "full")) out.push("abdomen");
-  if (pedidos.includes("antebracos") && !feitos.has(`${fase}:antebracos`) && (tipo === "pull" || tipo === "upper" || tipo === "full")) out.push("antebracos");
-  for (const g of ["abdutores", "adutores"] as const) {
-    if (pedidos.includes(g) && !feitos.has(`${fase}:${g}`) && (tipo === "lower" || tipo === "legs" || tipo === "full")) out.push(g);
+  if (!pedidos.length) return out;
+  const fases = new Map<string, string[]>();
+  for (const id of templateIds) {
+    const f = faseDoTemplate(id);
+    fases.set(f, [...(fases.get(f) ?? []), id]);
+  }
+  for (const ids of fases.values()) {
+    const temUpper = ids.some((id) => tipoDoTemplate(id) === "upper");
+    for (const g of pedidos) {
+      const aceitos = ids.filter((id) => aceitaOpcional(g, tipoDoTemplate(id), temUpper));
+      if (!aceitos.length) continue;
+      const total = SERIES_SEMANA_OPCIONAL[g]?.[perfil.experiencia];
+      let series: number[];
+      if (!total) {
+        series = [2];
+      } else {
+        const n = Math.min(aceitos.length, Math.max(1, Math.floor(total / 2)));
+        const alvo = Math.min(total, n * MAX_SERIES_OPCIONAL_SESSAO);
+        series = Array.from({ length: n }, (_, i) => Math.floor(alvo / n) + (i < alvo % n ? 1 : 0));
+      }
+      series.forEach((sr, i) => {
+        const id = aceitos[i];
+        if (!out.has(id)) out.set(id, new Map());
+        out.get(id)!.set(g, sr);
+      });
+    }
   }
   return out;
 }
@@ -906,7 +954,9 @@ export function gerarPlanoFromPerfil(
     };
   };
 
-  const opcionaisFeitos = new Set<string>();
+  const opcionaisPorTreino = distribuirOpcionais(perfil, templates.map((t) => t.id));
+  // Exercícios opcionais já usados na fase (por grupo): cada treino pega um diferente, pra variar o estímulo.
+  const opcionaisUsados = new Map<string, Set<string>>();
   // Uso de cada exercício por variante de treino (Upper A, Upper B…), por fase. A repetição de uma
   // variante (Upper A2) não é penalizada pelo Upper A: repetir o mesmo exercício ajuda a progredir carga.
   const usoPorVariante = new Map<string, Map<string, number>>();
@@ -1026,14 +1076,18 @@ export function gerarPlanoFromPerfil(
       }
     }
 
-    // Grupos opcionais (abdômen/antebraço): só se o usuário pediu, 1 exercício leve (2 séries)
-    // no primeiro treino compatível de cada fase. Nada muda pra quem não pediu.
-    for (const g of opcionaisPendentes(perfil, tpl, opcionaisFeitos)) {
+    // Grupos opcionais (abdômen, antebraço…): só se a pessoa pediu, no fim do treino, com as séries
+    // de distribuirOpcionais. Nada muda pra quem não pediu.
+    for (const [g, seriesOpc] of opcionaisPorTreino.get(tpl.id) ?? []) {
       const slot = SLOT_OPCIONAL[g];
-      const ex = pickForSlot(slot, catalog, equips, restr, used, ctxTreino);
+      const chaveUso = `${fase}:${g}`;
+      const jaUsados = opcionaisUsados.get(chaveUso) ?? new Set<string>();
+      const ex =
+        pickForSlot(slot, catalog, equips, restr, new Set([...used, ...jaUsados]), ctxTreino) ??
+        pickForSlot(slot, catalog, equips, restr, used, ctxTreino);
       if (!ex) continue;
       used.add(ex.id);
-      opcionaisFeitos.add(`${faseDoTemplate(tpl.id)}:${g}`);
+      opcionaisUsados.set(chaveUso, new Set([...jaUsados, ex.id]));
       const carga = estimarCargaKg(perfil.peso_kg, perfil.experiencia, ex.padrao, ex.composto, ex.equipamento, {
         sexo: perfil.sexo,
         idade: perfil.idade,
@@ -1045,7 +1099,7 @@ export function gerarPlanoFromPerfil(
         exercicio_id: ex.id,
         padrao: ex.padrao,
         ordem: ordem++,
-        series: 2,
+        series: seriesOpc,
         faixa_reps: params.faixaIso,
         rir_alvo: rir,
         descanso_seg: params.descansoIso,
@@ -1165,6 +1219,33 @@ export function gerarPlanoFromPerfil(
             break;
           }
         }
+      }
+    }
+    // Abdômen/antebraço dentro da faixa do app (efetivas = diretas + 0,5×indiretas): o antebraço já
+    // recebe indireto das roscas, então as séries diretas cedem antes de passar do máximo.
+    for (const g of perfil.grupos_opcionais ?? []) {
+      const max = faixaVolume(g).max;
+      for (;;) {
+        const efetivo = volumeSemanalDasSessoes(paraEquilibrar, catalog).get(g)?.efetivo ?? 0;
+        if (efetivo <= max) break;
+        const opc = paraEquilibrar
+          .flatMap((x) => x.prescricoes)
+          .filter((x) => grupoDoEx.get(x.exercicio_id) === g && x.series > 2)
+          .sort((a, b) => b.series - a.series)[0];
+        if (!opc) break;
+        opc.series -= 1;
+      }
+    }
+  }
+  // Abdômen/antebraço não entram no equilíbrio de tempo dos principais; se o treino passar do tempo
+  // do perfil (+10%), eles perdem séries primeiro, até 2 por exercício.
+  {
+    const limite = Math.round(perfil.minutos_por_sessao * 1.1);
+    for (const sess of sessoes) {
+      while (estimateDurationMin(sess.prescricoes, catalog) > limite) {
+        const opc = sess.prescricoes.filter((x) => ehOpcional(x.exercicio_id) && x.series > 2).sort((a, b) => b.series - a.series)[0];
+        if (!opc) break;
+        opc.series -= 1;
       }
     }
   }

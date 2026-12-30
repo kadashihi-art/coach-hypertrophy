@@ -11,6 +11,7 @@ import { listarAlternativasTroca } from "../src/lib/plan/trocar-exercicio";
 import { avaliarAlertasVolume } from "../src/lib/engine/alertas-volume";
 import { apresentarAlerta } from "../src/lib/alertas/apresentar";
 import { paraPerfil } from "../src/lib/plan/coleta";
+import { volumeSemanalDasSessoes } from "../src/lib/plan/equilibrar-volume";
 
 let fail = 0;
 const ok = (c: boolean, m: string) => {
@@ -91,7 +92,43 @@ for (const estilo of ["auto", "full_body", "upper_lower", "ppl", "hibrido_ppl_ul
   ok(semExtras === ids0, `${estilo}: split igual, só acrescenta`);
   const nAbd = extras.filter((x) => grupoDe(x.exercicio_id) === "abdomen").length;
   const nAnt = extras.filter((x) => grupoDe(x.exercicio_id) === "antebracos").length;
-  ok(nAbd === 1 && nAnt === 1 && extras.every((x) => x.series === 2), `${estilo}: leve (abdômen ${nAbd}×2, antebraço ${nAnt}×2)`);
+  const sAbd = extras.filter((x) => grupoDe(x.exercicio_id) === "abdomen").reduce((a, x) => a + x.series, 0);
+  const sAnt = extras.filter((x) => grupoDe(x.exercicio_id) === "antebracos").reduce((a, x) => a + x.series, 0);
+  ok(nAbd >= 1 && nAnt >= 1 && sAbd <= 9 && sAnt <= 8 && extras.every((x) => x.series >= 2 && x.series <= 4), `${estilo}: abdômen ${sAbd} séries em ${nAbd} treinos, antebraço ${sAnt} em ${nAnt}`);
+  // Passou do tempo do perfil (+10%)? Os extras já estão no mínimo (2 séries).
+  const limite = Math.round(base.minutos_por_sessao * 1.1);
+  ok(p1.sessoes.every((s) => s.duracao_estimada_min <= limite || s.prescricoes.every((x) => !["abdomen", "antebracos"].includes(grupoDe(x.exercicio_id) ?? "") || x.series === 2)), `${estilo}: extras cedem séries antes de estourar o tempo`);
+  if (estilo === "upper_lower") {
+    ok(p1.sessoes.every((s) => s.nome.startsWith("Upper") || !s.prescricoes.some((x) => ["abdomen", "antebracos"].includes(grupoDe(x.exercicio_id) ?? ""))), "upper/lower: abdômen e antebraço só nos treinos de Upper");
+  }
+}
+// Upper/Lower de 5 dias com tempo folgado: volume pra crescer, dividido nos 3 Uppers, no fim do treino.
+{
+  const p5 = gerarPlanoFromPerfil({ ...base, dias_por_semana: 5, minutos_por_sessao: 90, estilo_split: "upper_lower", grupos_opcionais: ["abdomen", "antebracos"] }, CATALOG_EXERCICIOS);
+  const ex = (g: string) => p5.sessoes.flatMap((s) => s.prescricoes.filter((x) => grupoDe(x.exercicio_id) === g).map((x) => ({ s: s.nome, x })));
+  const abd = ex("abdomen"), ant = ex("antebracos");
+  const soma = (l: typeof abd) => l.reduce((a, y) => a + y.x.series, 0);
+  // 9 e 8 é o alvo; um Upper mais longo pode ceder 1 série pra caber nos 90 min.
+  ok(soma(abd) >= 8 && soma(abd) <= 9 && soma(ant) >= 7 && soma(ant) <= 8, `UL 5 dias: abdômen ${soma(abd)} e antebraço ${soma(ant)} séries/semana`);
+  ok(new Set(abd.map((y) => y.s)).size === 3 && new Set(ant.map((y) => y.s)).size === 3, "UL 5 dias: nos 3 Uppers");
+  ok(abd.every((y) => y.s.startsWith("Upper")) && ant.every((y) => y.s.startsWith("Upper")), "UL 5 dias: nada no Lower");
+  ok(new Set(ant.map((y) => y.x.exercicio_id)).size === 3, `UL 5 dias: antebraço varia (${[...new Set(ant.map((y) => y.x.exercicio_id))].join(", ")})`);
+  ok(new Set(abd.map((y) => y.x.exercicio_id)).size >= 2, `UL 5 dias: abdômen varia (${[...new Set(abd.map((y) => y.x.exercicio_id))].join(", ")})`);
+  for (const sess of p5.sessoes) {
+    const ultimos = sess.prescricoes.slice(-2).map((x) => grupoDe(x.exercicio_id));
+    const tem = sess.prescricoes.some((x) => ["abdomen", "antebracos"].includes(grupoDe(x.exercicio_id) ?? ""));
+    if (tem) ok(ultimos.every((g) => g === "abdomen" || g === "antebracos"), `${sess.nome}: abdômen e antebraço no fim`);
+  }
+  const vol = volumeSemanalDasSessoes(p5.sessoes, CATALOG_EXERCICIOS);
+  ok((vol.get("antebracos")?.efetivo ?? 0) <= faixaVolume("antebracos").max && (vol.get("abdomen")?.efetivo ?? 0) <= faixaVolume("abdomen").max, `UL 5 dias: dentro da faixa do app (antebraço ${vol.get("antebracos")?.efetivo} efetivas, abdômen ${vol.get("abdomen")?.efetivo})`);
+  const ini = gerarPlanoFromPerfil({ ...base, experiencia: "iniciante", dias_por_semana: 5, minutos_por_sessao: 90, estilo_split: "upper_lower", grupos_opcionais: ["abdomen"] }, CATALOG_EXERCICIOS);
+  ok(ini.sessoes.flatMap((s) => s.prescricoes).filter((x) => grupoDe(x.exercicio_id) === "abdomen").reduce((a, x) => a + x.series, 0) === 6, "iniciante: 6 séries de abdômen");
+}
+// Abdutores/adutores/trapézio seguem leves (2 séries, 1×/semana).
+{
+  const pl = gerarPlanoFromPerfil({ ...base, estilo_split: "upper_lower", grupos_opcionais: ["abdutores", "trapezio"] }, CATALOG_EXERCICIOS);
+  const ls = pl.sessoes.flatMap((s) => s.prescricoes).filter((x) => ["abdutores", "trapezio"].includes(grupoDe(x.exercicio_id) ?? ""));
+  ok(ls.every((x) => x.series === 2) && ls.length <= 2, `abdutores/trapézio: leves (${ls.length} exercícios de 2 séries)`);
 }
 const comPunho = gerarPlanoFromPerfil({ ...base, restricoes: ["punho"], grupos_opcionais: ["antebracos"] }, CATALOG_EXERCICIOS);
 ok(!comPunho.sessoes.some((s) => s.prescricoes.some((x) => grupoDe(x.exercicio_id) === "antebracos")), "punho lesionado: antebraço não entra");
